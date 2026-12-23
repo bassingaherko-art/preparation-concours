@@ -45,7 +45,7 @@ label input{width:auto;margin-right:8px}article{background:#fff;padding:12px;bor
 <h3>Comptes</h3><div id="comptes"></div></div>
 <div id="zone" hidden>
 <details id="creer" hidden><summary>Créer un sujet</summary><form id="sujet">
-<input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required>
+<input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required><input name="duree" type="number" min="0" placeholder="Durée en minutes (vide = sans chronomètre)">
 <p>Une question par bloc, blocs séparés par une ligne vide. * devant chaque bonne réponse. = devant l’explication.</p>
 <textarea name="texte" rows="12" style="width:100%;box-sizing:border-box;font:inherit" required placeholder="Capitale du Burkina Faso ?
 *Ouagadougou
@@ -99,13 +99,15 @@ const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  options:l.filter(x=>x[0]!=='=').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='=').map(x=>x.slice(1).trim()).join(' ')}))}
 envoi('sujet',async(v,f)=>{const d={num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)},id=f.dataset.id;
- ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:d));fermer();dire(id?'Sujet modifié':'Sujet publié');await ouvrir()});
+ const cree=ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:d));
+ ok(await sb.rpc('fixer_duree',{sujet:id||cree,minutes:+v.duree||0}));fermer();dire(id?'Sujet modifié':'Sujet publié');await ouvrir()});
 function fermer(){const f=$('sujet');f.reset();delete f.dataset.id;$('creer').open=false;
  $('creer').querySelector('summary').textContent='Créer un sujet';f.querySelector('button').textContent='Publier le sujet'}
 async function modifier(s){
  const q=ok(await sb.from('questions').select('id,enonce,answer_options(id,texte,position),explanations(texte)').eq('version_id',s.version_publiee).order('position'));
  const bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('question_id',q.map(x=>x.id))).map(x=>x.option_id));
- const f=$('sujet');f.dataset.id=s.id;f.numero.value=s.numero;f.titre.value=s.titre;
+ const version=ok(await sb.from('subject_versions').select('duree_minutes').eq('id',s.version_publiee).single());
+ const f=$('sujet');f.dataset.id=s.id;f.duree.value=version.duree_minutes||'';f.numero.value=s.numero;f.titre.value=s.titre;
  f.texte.value=q.map(x=>[x.enonce,...x.answer_options.sort((a,b)=>a.position-b.position).map(o=>(bonnes.has(o.id)?'*':'')+o.texte),...x.explanations.map(e=>'='+e.texte)].join('\n')).join('\n\n');
  $('creer').querySelector('summary').textContent='Modifier le sujet '+s.numero;f.querySelector('button').textContent='Enregistrer les modifications';
  $('creer').open=true;$('creer').scrollIntoView()}
@@ -119,22 +121,42 @@ async function listeSujets(admin){
 }
 async function traiter(s){
  const q=ok(await sb.from('questions').select('id,enonce,type,answer_options(id,texte,position)').eq('version_id',s.version_publiee).order('position'));
- const f=el('form');f.append(el('h3',s.titre));const champs={};
+ const d=ok(await sb.rpc('demarrer',{version:s.version_publiee})),cle='essai-'+d.essai;
+ let local=null;try{local=JSON.parse(localStorage.getItem(cle))}catch(x){}
+ const depart=local||d.reponses;
+ const f=el('form'),barre=el('p'),temps=el('strong'),etat=el('span');
+ barre.style.cssText='position:sticky;top:0;background:#E6B94F;padding:10px;border-radius:6px';barre.append(temps,etat);
+ f.append(el('h3',s.titre),barre);const champs={};
  q.forEach((x,i)=>{const a=el('article');a.append(el('strong',`${i+1}. ${x.enonce}`));
   if(x.type==='multiple')a.append(el('div','Plusieurs réponses possibles'));
   for(const o of x.answer_options.sort((m,n)=>m.position-n.position)){const lab=el('label'),c=el('input');lab.style.display='block';
-   c.type=x.type==='multiple'?'checkbox':'radio';c.name=x.id;c.value=o.id;lab.append(c,o.texte);a.append(lab);champs[o.id]={lab,c}}
+   c.type=x.type==='multiple'?'checkbox':'radio';c.name=x.id;c.value=o.id;c.checked=!!depart[x.id]?.includes(o.id);lab.append(c,o.texte);a.append(lab);champs[o.id]={lab,c}}
   champs[x.id]=a;f.append(a)});
  const fin=el('button','Terminer le sujet');f.append(fin);$('sujets').replaceChildren();$('quiz').replaceChildren(f);
- f.onsubmit=async e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;fin.textContent='Appuyez encore pour confirmer';return}
-  fin.disabled=true;const rep={};for(const x of q)rep[x.id]=[...f.querySelectorAll(`input[name="${x.id}"]:checked`)].map(c=>c.value);
-  try{const r=ok(await sb.rpc('soumettre',{version:s.version_publiee,reponses:rep}));
+ const lireReponses=()=>Object.fromEntries(q.map(x=>[x.id,[...f.querySelectorAll(`input[name="${x.id}"]:checked`)].map(c=>c.value)]));
+ let file=Promise.resolve(),fini=false,minuterie;
+ const sauver=()=>{const r=lireReponses();try{localStorage.setItem(cle,JSON.stringify(r))}catch(x){}
+  etat.textContent=' Enregistrement…';
+  file=file.then(async()=>{if(fini)return;const{error}=await sb.rpc('sauver',{essai:d.essai,reponses:r});
+   etat.textContent=error?' Pas encore envoyé, gardé sur le téléphone':' Réponses enregistrées'}).catch(()=>{etat.textContent=' Hors connexion'})};
+ f.onchange=sauver;
+ const reseau=()=>{if(!fini&&f.isConnected)sauver()};addEventListener('online',reseau);
+ async function terminer(){if(fin.disabled)return;fin.disabled=true;
+  try{await file;const r=ok(await sb.rpc('terminer',{essai:d.essai,reponses:lireReponses()}));
+   fini=true;clearInterval(minuterie);removeEventListener('online',reseau);try{localStorage.removeItem(cle)}catch(x){}
    for(const c of r.correction){for(const id of c.bonnes){champs[id].lab.style.color='#287B65';champs[id].lab.append(' ✔ bonne réponse')}
     champs[c.question].append(el('p',(c.juste?'Juste. ':'Faux ou sans réponse. ')+(c.explication||'')))}
-   f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();
+   f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();barre.remove();
    const note=el('h3',`Note : ${r.note}/20 (${r.bonnes} justes, ${r.mauvaises} fausses, ${r.sans_reponse} sans réponse)`);
    const retour=el('button','Retour aux sujets');retour.type='button';retour.onclick=()=>ouvrir();f.prepend(note);f.append(retour);note.scrollIntoView()
-  }catch(x){fin.disabled=false;dire(x.message)}};
+  }catch(x){fin.disabled=false;dire(x.message)}}
+ f.onsubmit=e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;fin.textContent='Appuyez encore pour confirmer';return}terminer()};
+ if(d.reste===null)temps.textContent='Sans limite de temps.';
+ else{const limite=Date.now()+d.reste*1000;let essaiAuto=0;
+  const tic=()=>{if(!f.isConnected)return clearInterval(minuterie);const n=Math.max(0,Math.round((limite-Date.now())/1000));
+   temps.textContent=`Temps restant ${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}.`;
+   if(!n){f.querySelectorAll('input').forEach(c=>c.disabled=true);if(Date.now()-essaiAuto>10000){essaiAuto=Date.now();terminer()}}};
+  minuterie=setInterval(tic,1000);tic()}
 }
 async function resultats(p){
  const admin=p.role==='admin';let q=sb.from('attempts').select('note,soumise_le,profiles(nom,prenom),subject_versions(subjects!subject_versions_subject_id_fkey(numero,titre))').not('note','is',null).order('soumise_le',{ascending:false}).limit(100);
