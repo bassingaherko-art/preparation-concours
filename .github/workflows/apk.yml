@@ -1,5 +1,8 @@
 name: APK
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -14,12 +17,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Construire
+      - name: Construire et signer
+        env:
+          CLE_APK: ${{ secrets.CLE_APK }}
+          NUMERO: ${{ github.run_number }}
         run: |
+          test -n "$CLE_APK" || { echo "Secret CLE_APK manquant"; exit 1; }
           mkdir www && cp index.html www/
           npm init -y
           npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
-          echo '{"appId":"bf.groupeamis.concours","appName":"Préparation Concours Groupe et Amis","webDir":"www"}' > capacitor.config.json
+          echo '{"appId":"bf.groupeamis.concours","appName":"Préparation Concours Groupe et Amis","webDir":"www","server":{"url":"https://bassingaherko-art.github.io/preparation-concours/"}}' > capacitor.config.json
           npx cap add android
           cat > android/app/src/main/java/bf/groupeamis/concours/MainActivity.java <<'EOF'
           package bf.groupeamis.concours;
@@ -34,8 +41,14 @@ jobs:
             }
           }
           EOF
-          cd android && ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../concours.apk
+          sed -i "s/versionCode 1\b/versionCode $NUMERO/; s/versionName \"1.0\"/versionName \"1.$NUMERO\"/" android/app/build.gradle
+          (cd android && ./gradlew assembleDebug)
+          cp android/app/build/outputs/apk/debug/app-debug.apk concours.apk
+          echo "$CLE_APK" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/cle.p12"
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" sign --ks "$RUNNER_TEMP/cle.p12" --ks-pass pass:android concours.apk
+          "$SIGNER" verify concours.apk
+          rm "$RUNNER_TEMP/cle.p12"
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
