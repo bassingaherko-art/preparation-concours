@@ -43,6 +43,16 @@ label input{width:auto;margin-right:8px}article{background:#fff;padding:12px;bor
 <form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form>
 <h3>Demandes en attente</h3><div id="demandes"></div>
 <h3>Comptes</h3><div id="comptes"></div></div>
+<div id="zone" hidden>
+<details id="creer" hidden><summary>Créer un sujet</summary><form id="sujet">
+<input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required>
+<p>Une question par bloc, blocs séparés par une ligne vide. * devant chaque bonne réponse. = devant l’explication.</p>
+<textarea name="texte" rows="12" style="width:100%;box-sizing:border-box;font:inherit" required placeholder="Capitale du Burkina Faso ?
+*Ouagadougou
+Bobo-Dioulasso
+Koudougou
+=Ouagadougou est la capitale politique."></textarea><button>Publier le sujet</button></form></details>
+<h3>Sujets</h3><div id="sujets"></div><div id="quiz"></div></div>
 <button id="sortir">Se déconnecter</button></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -64,6 +74,7 @@ async function ouvrir(){
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
  voir('espace');$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
+ $('zone').hidden=p.statut!=='actif';$('creer').hidden=p.role!=='admin';if(p.statut==='actif')await listeSujets(p.role==='admin');
  const admin=p.role==='admin'&&p.statut==='actif';$('admin').hidden=!admin;if(!admin)return;
  const d=ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente'));
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
@@ -83,6 +94,36 @@ envoi('oubli',async v=>{ok(await sb.auth.resetPasswordForEmail(v.email,{redirect
 envoi('nouveau',async v=>{ok(await sb.auth.updateUser({password:v.mdp}));dire('Mot de passe modifié');await ouvrir()});
 envoi('recup',async v=>{await fonction('admin-comptes',{action:'mon_email',email:v.email});dire('E-mail enregistré. Connectez-vous désormais avec cet e-mail.')});
 $('sortir').onclick=async()=>{await sb.auth.signOut();dire('');voir('connexion')};
+const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
+function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
+ options:l.filter(x=>x[0]!=='=').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='=').map(x=>x.slice(1).trim()).join(' ')}))}
+envoi('sujet',async(v,f)=>{ok(await sb.rpc('creer_sujet',{num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)}));f.reset();$('creer').open=false;dire('Sujet publié');await ouvrir()});
+async function listeSujets(admin){
+ const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee').eq('statut','publie').order('numero'));
+ $('quiz').replaceChildren();$('sujets').replaceChildren();if(!l.length)$('sujets').textContent='Aucun sujet publié.';
+ for(const s of l){const actions=[['Commencer',()=>traiter(s)]];
+  if(admin)actions.push(['Dépublier',async()=>{ok(await sb.from('subjects').update({statut:'depublie'}).eq('id',s.id));await ouvrir()}]);
+  carte($('sujets'),`Sujet ${s.numero} : ${s.titre}`,actions)}
+}
+async function traiter(s){
+ const q=ok(await sb.from('questions').select('id,enonce,type,answer_options(id,texte,position)').eq('version_id',s.version_publiee).order('position'));
+ const f=el('form');f.append(el('h3',s.titre));const champs={};
+ q.forEach((x,i)=>{const a=el('article');a.append(el('strong',`${i+1}. ${x.enonce}`));
+  if(x.type==='multiple')a.append(el('div','Plusieurs réponses possibles'));
+  for(const o of x.answer_options.sort((m,n)=>m.position-n.position)){const lab=el('label'),c=el('input');lab.style.display='block';
+   c.type=x.type==='multiple'?'checkbox':'radio';c.name=x.id;c.value=o.id;lab.append(c,o.texte);a.append(lab);champs[o.id]={lab,c}}
+  champs[x.id]=a;f.append(a)});
+ const fin=el('button','Terminer le sujet');f.append(fin);$('sujets').replaceChildren();$('quiz').replaceChildren(f);
+ f.onsubmit=async e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;fin.textContent='Appuyez encore pour confirmer';return}
+  fin.disabled=true;const rep={};for(const x of q)rep[x.id]=[...f.querySelectorAll(`input[name="${x.id}"]:checked`)].map(c=>c.value);
+  try{const r=ok(await sb.rpc('soumettre',{version:s.version_publiee,reponses:rep}));
+   for(const c of r.correction){for(const id of c.bonnes){champs[id].lab.style.color='#287B65';champs[id].lab.append(' ✔ bonne réponse')}
+    champs[c.question].append(el('p',(c.juste?'Juste. ':'Faux ou sans réponse. ')+(c.explication||'')))}
+   f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();
+   const note=el('h3',`Note : ${r.note}/20 (${r.bonnes} justes, ${r.mauvaises} fausses, ${r.sans_reponse} sans réponse)`);
+   const retour=el('button','Retour aux sujets');retour.type='button';retour.onclick=()=>ouvrir();f.prepend(note);f.append(retour);note.scrollIntoView()
+  }catch(x){fin.disabled=false;dire(x.message)}};
+}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
