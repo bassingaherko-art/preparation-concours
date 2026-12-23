@@ -98,11 +98,22 @@ $('sortir').onclick=async()=>{await sb.auth.signOut();dire('');voir('connexion')
 const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  options:l.filter(x=>x[0]!=='=').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='=').map(x=>x.slice(1).trim()).join(' ')}))}
-envoi('sujet',async(v,f)=>{ok(await sb.rpc('creer_sujet',{num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)}));f.reset();$('creer').open=false;dire('Sujet publié');await ouvrir()});
+envoi('sujet',async(v,f)=>{const d={num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)},id=f.dataset.id;
+ ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:d));fermer();dire(id?'Sujet modifié':'Sujet publié');await ouvrir()});
+function fermer(){const f=$('sujet');f.reset();delete f.dataset.id;$('creer').open=false;
+ $('creer').querySelector('summary').textContent='Créer un sujet';f.querySelector('button').textContent='Publier le sujet'}
+async function modifier(s){
+ const q=ok(await sb.from('questions').select('id,enonce,answer_options(id,texte,position),explanations(texte)').eq('version_id',s.version_publiee).order('position'));
+ const bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('question_id',q.map(x=>x.id))).map(x=>x.option_id));
+ const f=$('sujet');f.dataset.id=s.id;f.numero.value=s.numero;f.titre.value=s.titre;
+ f.texte.value=q.map(x=>[x.enonce,...x.answer_options.sort((a,b)=>a.position-b.position).map(o=>(bonnes.has(o.id)?'*':'')+o.texte),...x.explanations.map(e=>'='+e.texte)].join('\n')).join('\n\n');
+ $('creer').querySelector('summary').textContent='Modifier le sujet '+s.numero;f.querySelector('button').textContent='Enregistrer les modifications';
+ $('creer').open=true;$('creer').scrollIntoView()}
 async function listeSujets(admin){
  const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee').eq('statut','publie').order('numero'));
  $('quiz').replaceChildren();$('sujets').replaceChildren();if(!l.length)$('sujets').textContent='Aucun sujet publié.';
  for(const s of l){const actions=[['Commencer',()=>traiter(s)]];
+  if(admin)actions.push(['Modifier',()=>modifier(s)]);
   if(admin)actions.push(['Dépublier',async()=>{ok(await sb.from('subjects').update({statut:'depublie'}).eq('id',s.id));await ouvrir()}]);
   carte($('sujets'),`Sujet ${s.numero} : ${s.titre}`,actions)}
 }
