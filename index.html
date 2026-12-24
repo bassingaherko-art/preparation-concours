@@ -44,7 +44,7 @@ nav button{margin:0;border-radius:0;background:none;color:#5b6a85;font-size:.8re
 <input name="mdp" type="password" minlength="8" placeholder="8 caractères minimum" required><button>Enregistrer</button></form>
 
 <section id="espace" hidden>
-<div data-tab="accueil"><div class="bienvenue"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><h3>Notifications</h3><div id="notifs"></div></div>
+<div data-tab="accueil"><div class="bienvenue"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><div id="tableau" hidden></div><h3>Notifications</h3><div id="notifs"></div></div>
 <div id="zone"><div data-tab="sujets"><details id="creer" hidden><summary>Créer un sujet</summary><form id="sujet">
 <label>Importer un sujet (HTML ou PDF)<input type="file" id="importer" accept=".html,.htm,.pdf,text/html,application/pdf"></label><input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required><input name="duree" type="number" min="0" placeholder="Durée en minutes (vide = sans chronomètre)">
 <p>Une question par bloc, blocs séparés par une ligne vide. * devant chaque bonne réponse. = devant l’explication.</p>
@@ -54,7 +54,7 @@ Bobo-Dioulasso
 Koudougou
 =Ouagadougou est la capitale politique."></textarea><label>Image, audio ou vidéo de la question (à la position du curseur)<input type="file" accept="image/*,audio/*,video/*" data-img="@"></label><label>Image, audio ou vidéo de la correction<input type="file" accept="image/*,audio/*,video/*" data-img="=@"></label><button>Publier le sujet</button></form></details><h3>Sujets</h3><input id="recherche" type="search" placeholder="Rechercher par numéro ou titre"><div id="sujets"></div><div id="quiz"></div></div>
 <div data-tab="resultats"><h3>Résultats</h3><p id="resume"></p><button id="export" type="button" hidden>Exporter pour Excel</button><div id="resultats"></div></div></div>
-<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><h3>Demandes en attente</h3><div id="demandes"></div><h3>Comptes</h3><div id="comptes"></div></div></div>
+<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><h3>Demandes en attente</h3><div id="demandes"></div><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
 <div data-tab="profil"><form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form><form id="profil" class="bienvenue"><h3>Mon profil</h3><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><button>Enregistrer</button></form>
 <form id="motdepasse" class="bienvenue"><h3>Changer mon mot de passe</h3><input name="mdp" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer</button></form><button id="sortir">Se déconnecter</button></div>
 <nav><button data-onglet="accueil">🏠<br>Accueil</button><button data-onglet="sujets">📘<br>Sujets</button><button data-onglet="resultats">📈<br>Résultats</button><button data-onglet="gestion" id="ongestion">👥<br>Gestion</button><button data-onglet="profil">👤<br>Profil</button></nav></section>
@@ -83,6 +83,7 @@ async function ouvrir(){
  $('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!(p.role==='admin'&&p.statut==='actif');$('recup').hidden=p.role!=='admin';
  if(p.statut==='actif'){const n=await listeSujets(p.role==='admin',peut);await resultats(p,peut);$('chiffres').textContent=n+' sujet(s) disponible(s). '+$('resume').textContent}
  const admin=p.role==='admin'&&p.statut==='actif';
+ $('tableau').hidden=!admin;if(admin)await tableau();
  if(admin){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!admin;if(!admin)return;
  const d=ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente'));
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
@@ -97,6 +98,12 @@ async function ouvrir(){
    const actuels=new Set(ok(await sb.from('user_permissions').select('permission').eq('user_id',u.id)).map(x=>x.permission));
    const cases=Object.entries(GROUPES).map(([nom,l])=>{const lab=el('label'),c=el('input');c.type='checkbox';c.checked=l.every(x=>actuels.has(x));lab.append(c,nom);d.append(lab);return[c,l]});
    const b=el('button','Enregistrer les autorisations');b.onclick=async()=>{try{ok(await sb.rpc('definir_accompagnant',{compte:u.id,droits:cases.filter(([c])=>c.checked).flatMap(([,l])=>l)}));await ouvrir();dire('Autorisations enregistrées')}catch(x){dire(x.message)}};d.append(b);art.append(d)}
+  {const art=$('comptes').lastChild,agir=(titre,message,f)=>{const b=el('button',titre);let sur=0;b.onclick=async()=>{if(message&&!sur){sur=1;b.textContent='Confirmer : '+titre;dire(message);return}
+   b.disabled=true;try{await f();await ouvrir();dire('C’est fait')}catch(x){dire(x.message);b.disabled=false}};art.append(b)},
+  gerer=action=>async()=>ok(await sb.rpc('gerer_compte',{compte:u.id,action}));
+  if(u.statut==='actif'){agir('Bloquer','Ce compte ne pourra plus travailler.',gerer('bloquer'));agir('Suspendre','L’accès sera suspendu jusqu’à réactivation.',gerer('suspendre'))}
+  if(u.statut==='suspendu'||u.statut==='desactive')agir('Réactiver','',gerer('reactiver'));
+  agir('Supprimer le compte','Le compte et toutes ses notes seront effacés définitivement.',()=>fonction('admin-comptes',{action:'supprimer',user_id:u.id}))}
   if(u.statut==='bloque'){const b=el('button','Débloquer le compte');b.onclick=async()=>{try{ok(await sb.rpc('debloquer',{compte:u.id}));await ouvrir();dire('Compte débloqué')}catch(x){dire(x.message)}};$('comptes').lastChild.append(b)}}
 }
 envoi('connexion',async v=>{const id=v.id.trim(),email=id.includes('@')?id:id.replace(/[\s.-]/g,'').replace(/^(\+|00)226/,'')+'@numero.invalid';
@@ -289,6 +296,16 @@ $('importer').onchange=async e=>{const f=e.target.files[0];if(!f)return;dire('Le
  try{const r=/\.pdf$/i.test(f.name)||f.type==='application/pdf'?await depuisPdf(f):depuisHtml(await f.text()),c=$('sujet').elements;
   c.titre.value=r.titre;c.numero.value=(r.titre.match(/(?:sujet\D{0,5})(\d+)/i)||f.name.match(/sujet\D{0,5}(\d+)/i)||[])[1]||c.numero.value;c.texte.value=r.texte;
   dire(r.nombre+' questions importées. '+(r.sans?.length?'Ajoutez * à la bonne réponse des questions '+r.sans.join(', ')+'.':'Vérifiez, puis publiez.'))}catch(x){dire(x.message)}e.target.value=''};
+const filtrerComptes=()=>{const t=$('chercher').value.toLowerCase();document.querySelectorAll('#comptes article').forEach(a=>a.hidden=!a.firstChild.textContent.toLowerCase().includes(t))};
+$('chercher').oninput=filtrerComptes;
+async function tableau(){
+ const s=ok(await sb.rpc('tableau_de_bord')),g=el('div');g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+ for(const[nom,cle,page,filtre]of[['Apprenants','apprenants','gestion','(apprenant'],['Actifs','actifs','gestion','actif)'],['Bloqués','bloques','gestion','bloque'],['Demandes en attente','demandes','gestion',''],['Accompagnants','accompagnants','gestion','accompagnant'],['Sujets créés','sujets','sujets'],['Publiés','publies','sujets'],['Dépubliés','depublies','sujets','dépublié'],['Questions','questions','sujets'],['Essais','essais','resultats'],['Notifications non lues','notifications','accueil']]){
+  const b=el('button'),n=el('div',s[cle]);n.style.fontSize='1.7rem';b.append(n,nom);b.style.margin='0';
+  b.onclick=()=>{onglet(page);if(page==='gestion'){$('chercher').value=filtre;filtrerComptes()}if(page==='sujets'){$('recherche').value=filtre||'';filtrer()}if(page==='accueil')$('notifs').scrollIntoView()};g.append(b)}
+ const a=el('article');a.append(el('strong','Dernières activités'));
+ for(const x of s.activites)a.append(el('div',`${x.action.replace(/_/g,' ')}, ${new Date(x.cree_le).toLocaleString('fr-FR')}`));
+ $('tableau').replaceChildren(g,a)}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
