@@ -227,18 +227,42 @@ function depuisHtml(src){const S=tableau(src);if(!S)throw new Error('Ce HTML n�
  texte:q.map(x=>[net(x[0]),...x[1].map((o,i)=>([].concat(x[2]).includes(i)?'*':'')+net(o)),...(net(x[4]||x[3])?['='+net(x[4]||x[3])]:[])].join('\n')).join('\n\n')}}
 async function depuisPdf(f){const lib=await new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(pdfjsLib);const s=el('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>ok(pdfjsLib);s.onerror=()=>ko(new Error('Lecture PDF indisponible'));document.head.append(s)});
  lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
- const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
- for(let n=1;n<=doc.numPages;n++)for(const x of(await(await doc.getPage(n)).getTextContent()).items)t+=x.str+(x.hasEOL?'\n':'');
- const q=[];for(let l of t.split('\n').map(net).filter(Boolean)){
-  if(/^(?:Q(?:uestion)?\s*)?\d{1,3}\s*[.)\-:/]/i.test(l)){q.push({e:l.replace(/^(?:Q(?:uestion)?\s*)?\d{1,3}\s*[.)\-:\/]\s*/i,''),o:[]});continue}
-  const c=q[q.length-1];if(!c)continue;const p=l.split(/(?=(?:^|\s)[a-fA-F]\s*[).]\s)/).map(net).filter(Boolean);
-  if(/^[a-fA-F]\s*[).]/.test(p[0]))c.o.push(...p);else if(p.length>1){c.o.push(...p.slice(1));c.e+=' '+p[0]}else if(c.o.length)c.o[c.o.length-1]+=' '+l;else c.e+=' '+l}
+ const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
+ const r=await analyserPdf(doc,(w,h)=>{const c=el('canvas');c.width=w;c.height=h;return c});
+ return{...r,titre:r.titre||f.name.replace(/\.pdf$/i,''),pdf:true}}
+async function analyserPdf(doc,toile){
+ const lignes=[];
+ for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),vue=page.getViewport({scale:2}),c=toile(vue.width,vue.height),ctx=c.getContext('2d');
+  await page.render({canvasContext:ctx,viewport:vue}).promise;
+  const rouge=(x,y,w,h)=>{const p=ctx.getImageData(x,y,Math.max(1,w),Math.max(1,h)).data;let r=0,e=0;
+   for(let i=0;i<p.length;i+=4){if(p[i]+p[i+1]+p[i+2]<450){e++;if(p[i]>140&&p[i]-p[i+1]>80&&p[i]-p[i+2]>60)r++}}return e>0&&r/e>.35};
+  let l='';
+  for(const it of(await page.getTextContent()).items){
+   if(it.str.trim()){const[x,y]=vue.convertToViewportPoint(it.transform[4],it.transform[5]),h=Math.hypot(it.transform[2],it.transform[3])*2,w=it.width*2;let d=0;
+    for(const m of it.str.split(/(?=\b[A-F]\))/)){l+=m;if(m.trim()&&rouge(x+w*d/it.str.length,y-h*.8,w*m.length/it.str.length,h))l+='\u0001';d+=m.length}}
+   else l+=it.str;
+   if(it.hasEOL){lignes.push(l);l=''}}
+  lignes.push(l)}
+ const q=[];let titre='',expl=false;
+ for(const brut of lignes){const l=brut.replace(/\u0001/g,'').replace(/\s+/g,' ').trim();if(!l)continue;
+  const t=l.match(/Sujet\s*N\s*[°ºo]\s*\d+.*/i);if(t){titre=t[0];continue}
+  if(/^(Institut de Pr[ée]pa|Inscrivez-vous|Date\s*:|BIRBA|M\.\s*BIRBA|[-–]\s*CONCOURS|Bonne (inspiration|chance))|^[\d\s\/.]{8,}$|^[‘’«»“”\s]+$/i.test(l))continue;
+  const num=l.match(/^(\d{1,3})(?:\s*[.\-:]|\s|$)\s*(.*)/);
+  if(num&&+num[1]===q.length+1){q.push({e:num[2],o:[],x:''});expl=false;continue}
+  const c=q[q.length-1];if(!c)continue;
+  if(/^[….]{4,}/.test(l)){expl=true;continue}
+  if(expl){c.x+=' '+l;continue}
+  const morceaux=brut.split(/(?=(?:^|\s)[A-Fa-f][\s\u0001]*\))|(?<=\u0001)(?=[A-Fa-f][\s\u0001]*\))/).map(s=>({r:s.includes('\u0001'),t:s.replace(/\u0001/g,'').replace(/\s+/g,' ').trim()})).filter(m=>m.t);
+  const debut=morceaux.findIndex(m=>/^[A-Fa-f]\s*\)/.test(m.t));
+  if(debut<0){const o=c.o[c.o.length-1];if(o){o.t+=' '+l;o.r=o.r||brut.includes('\u0001')}else c.e+=' '+l}
+  else{for(const m of morceaux.slice(0,debut)){const o=c.o[c.o.length-1];if(o)o.t+=' '+m.t;else c.e+=' '+m.t}c.o.push(...morceaux.slice(debut))}}
  if(!q.length)throw new Error('Aucune question reconnue (un PDF scanné ne peut pas être lu)');
- return{titre:f.name.replace(/\.pdf$/i,''),nombre:q.length,texte:q.map(x=>[x.e,...x.o].join('\n')).join('\n\n'),pdf:true}}
+ return{titre,nombre:q.length,sans:q.map((x,i)=>x.o.some(o=>o.r)?0:i+1).filter(Boolean),
+  texte:q.map(x=>[x.e.trim(),...x.o.map(o=>(o.r?'*':'')+o.t),...(x.x.trim()?['='+x.x.trim()]:[])].join('\n')).join('\n\n')}}
 $('importer').onchange=async e=>{const f=e.target.files[0];if(!f)return;dire('Lecture du fichier…');
  try{const r=/\.pdf$/i.test(f.name)||f.type==='application/pdf'?await depuisPdf(f):depuisHtml(await f.text()),c=$('sujet').elements;
   c.titre.value=r.titre;c.numero.value=(r.titre.match(/(?:sujet\D{0,5})(\d+)/i)||f.name.match(/sujet\D{0,5}(\d+)/i)||[])[1]||c.numero.value;c.texte.value=r.texte;
-  dire(r.nombre+' questions importées. '+(r.pdf?'Mettez * devant les bonnes réponses, vérifiez, puis publiez.':'Vérifiez, puis publiez.'))}catch(x){dire(x.message)}e.target.value=''};
+  dire(r.nombre+' questions importées. '+(r.sans?.length?'Ajoutez * à la bonne réponse des questions '+r.sans.join(', ')+'.':'Vérifiez, puis publiez.'))}catch(x){dire(x.message)}e.target.value=''};
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
