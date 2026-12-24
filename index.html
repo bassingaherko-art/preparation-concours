@@ -23,7 +23,7 @@ nav button{margin:0;border-radius:0;background:none;color:#5b6a85;font-size:.8re
 <input name="mdp" type="password" placeholder="Mot de passe" required>
 <button>Se connecter</button>
 <button type="button" class="lien" data-va="inscription">Demander une inscription</button>
-<button type="button" class="lien" data-va="oubli">Mot de passe oublié (administrateur)</button></form>
+<button type="button" class="lien" data-va="oubli" id="lienoubli" hidden>Mot de passe oublié (administrateur)</button></form>
 
 <form id="inscription" hidden><h2>Demander une inscription</h2>
 <input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required>
@@ -81,16 +81,17 @@ async function ouvrir(){
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
  $('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!(p.role==='admin'&&p.statut==='actif');$('recup').hidden=p.role!=='admin';
  if(p.statut==='actif'){const n=await listeSujets(p.role==='admin',peut);await resultats(p,peut);$('chiffres').textContent=n+' sujet(s) disponible(s). '+$('resume').textContent}
- const admin=p.role==='admin'&&p.statut==='actif';$('admin').hidden=!admin;if(!admin)return;
+ const admin=p.role==='admin'&&p.statut==='actif';
+ if(admin){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!admin;if(!admin)return;
  const d=ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente'));
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
  for(const r of d){const u=r.profiles,traiter=v=>async()=>{ok(await sb.rpc('traiter_demande',{demande:r.id,accepter:v}));dire(v?'Demande acceptée':'Demande refusée');await ouvrir()};
   carte($('demandes'),`${u.nom} ${u.prenom}, ${u.telephone}, ${u.ville}, ${u.concours}`,[['Accepter',traiter(true)],['Refuser',traiter(false)]])}
  const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut').neq('role','admin').order('nom'));
  $('comptes').replaceChildren();
- for(const u of c){const champ=document.createElement('input');champ.type='password';champ.placeholder='Nouveau mot de passe';
+ for(const u of c){const champ=document.createElement('input');champ.type='password';champ.placeholder='Nouveau mot de passe';const vl=el('label'),vc=el('input');vc.type='checkbox';vl.append(vc,'Voir le mot de passe');vc.onchange=()=>champ.type=vc.checked?'text':'password';
   carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
-  $('comptes').lastChild.insertBefore(champ,$('comptes').lastChild.lastChild);
+  $('comptes').lastChild.insertBefore(champ,$('comptes').lastChild.lastChild);champ.after(vl);
   if(u.statut==='actif'){const art=$('comptes').lastChild,d=el('details');d.append(el('summary','Accompagnant : autorisations'));
    const actuels=new Set(ok(await sb.from('user_permissions').select('permission').eq('user_id',u.id)).map(x=>x.permission));
    const cases=Object.entries(GROUPES).map(([nom,l])=>{const lab=el('label'),c=el('input');c.type='checkbox';c.checked=l.every(x=>actuels.has(x));lab.append(c,nom);d.append(lab);return[c,l]});
@@ -98,7 +99,9 @@ async function ouvrir(){
   if(u.statut==='bloque'){const b=el('button','Débloquer le compte');b.onclick=async()=>{try{ok(await sb.rpc('debloquer',{compte:u.id}));await ouvrir();dire('Compte débloqué')}catch(x){dire(x.message)}};$('comptes').lastChild.append(b)}}
 }
 envoi('connexion',async v=>{const id=v.id.trim(),email=id.includes('@')?id:id.replace(/[\s.-]/g,'').replace(/^(\+|00)226/,'')+'@numero.invalid';
- const r=await sb.auth.signInWithPassword({email,password:v.mdp});if(r.error)throw new Error('Identifiant ou mot de passe incorrect');dire('');await sb.rpc('signaler_connexion');await ouvrir()});
+ let r=await sb.auth.signInWithPassword({email,password:v.mdp});
+ if(r.error&&!id.includes('@')){try{const j=await fonction('connexion-admin',{telephone:email.split('@')[0],mot_de_passe:v.mdp});r=await sb.auth.setSession(j)}catch(x){}}
+ if(r.error)throw new Error('Identifiant ou mot de passe incorrect');dire('');await sb.rpc('signaler_connexion');await ouvrir()});
 envoi('inscription',async(v,f)=>{if(v.mot_de_passe!==v.confirmation)throw new Error('Les mots de passe sont différents');
  await fonction('inscription',{...v,accepte_conditions:true});f.reset();voir('connexion');dire('Demande envoyée. Elle attend la validation.')});
 envoi('oubli',async v=>{ok(await sb.auth.resetPasswordForEmail(v.email,{redirectTo:location.origin+location.pathname}));dire('Si ce compte existe, un lien vient d’être envoyé.')});
@@ -188,6 +191,9 @@ document.querySelectorAll('[data-img]').forEach(champ=>champ.onchange=async()=>{
   const t=$('sujet').texte;t.setRangeText('\n'+champ.dataset.img+nom,t.selectionStart,t.selectionEnd,'end');t.value=t.value.replace(/^\n/,'');dire('Image ajoutée dans le texte')}catch(x){dire(x.message)}champ.value=''});
 function onglet(n){document.querySelectorAll('[data-tab]').forEach(d=>d.hidden=d.dataset.tab!==n);document.querySelectorAll('[data-onglet]').forEach(b=>b.classList.toggle('actif',b.dataset.onglet===n));scrollTo(0,0)}
 document.querySelectorAll('[data-onglet]').forEach(b=>b.onclick=()=>{dire('');onglet(b.dataset.onglet)});onglet('accueil');
+function montrerOubli(){let a=new URLSearchParams(location.search).has('admin');try{a=a||localStorage.getItem('appareil-admin')==='1'}catch(x){}$('lienoubli').hidden=!a}
+montrerOubli();
+document.querySelectorAll('input[type=password]').forEach(champ=>{const lab=el('label'),c=el('input');c.type='checkbox';lab.append(c,'Voir le mot de passe');champ.after(lab);c.onchange=()=>champ.type=c.checked?'text':'password'});
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
