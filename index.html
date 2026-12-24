@@ -87,7 +87,7 @@ function carte(boite,texte,actions){const a=document.createElement('article');a.
 async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
- voir('espace');$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
+ voir('espace');activerPush();$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
  const droits=new Set(p.role==='accompagnant'&&p.statut==='actif'?ok(await sb.from('user_permissions').select('permission').eq('user_id',p.id)).map(x=>x.permission):[]);
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
@@ -127,7 +127,7 @@ envoi('inscription',async(v,f)=>{if(v.mot_de_passe!==v.confirmation)throw new Er
 envoi('oubli',async v=>{ok(await sb.auth.resetPasswordForEmail(v.email,{redirectTo:location.origin+location.pathname}));dire('Si ce compte existe, un lien vient d’être envoyé.')});
 envoi('nouveau',async v=>{ok(await sb.auth.updateUser({password:v.mdp}));dire('Mot de passe modifié');await ouvrir()});
 envoi('recup',async v=>{await fonction('admin-comptes',{action:'mon_email',email:v.email});dire('E-mail enregistré. Connectez-vous désormais avec cet e-mail.')});
-$('sortir').onclick=async()=>{await sb.auth.signOut();dire('');voir('connexion')};
+$('sortir').onclick=async()=>{if(jetonPush){await sb.rpc('retirer_jeton',{jeton:jetonPush});pushLance=false;await window.Capacitor.Plugins.PushNotifications.removeAllListeners()}await sb.auth.signOut();dire('');voir('connexion')};
 const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  images:l.filter(x=>x[0]==='@').map(x=>x.slice(1)),images_correction:l.filter(x=>x.startsWith('=@')).map(x=>x.slice(2)),options:l.filter(x=>x[0]!=='='&&x[0]!=='@').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='='&&x[1]!=='@').map(x=>x.slice(1).trim()).join(' ')}))}
@@ -371,6 +371,14 @@ $('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;dire('Envoi
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),{data:{user}}=await sb.auth.getUser(),chemin=user.id+'/photo.jpg';
   ok(await sb.storage.from('avatars').upload(chemin,blob,{upsert:true,contentType:'image/jpeg'}));ok(await sb.from('profiles').update({photo:chemin}).eq('id',user.id));await ouvrir();dire('Photo enregistrée')
  }catch(x){dire(x.message)}e.target.value=''};
+let jetonPush=null,pushLance=false;
+async function activerPush(){const C=window.Capacitor;if(pushLance||!C?.isPluginAvailable?.('PushNotifications'))return;pushLance=true;
+ try{const P=C.Plugins.PushNotifications;
+  await P.addListener('registration',async t=>{jetonPush=t.value;await sb.rpc('enregistrer_jeton',{jeton:t.value})});
+  await P.addListener('pushNotificationReceived',()=>notifications().catch(()=>{}));
+  await P.addListener('pushNotificationActionPerformed',()=>{onglet('accueil');notifications().catch(()=>{})});
+  let d=await P.checkPermissions();if(d.receive!=='granted')d=await P.requestPermissions();
+  if(d.receive==='granted')await P.register()}catch(x){pushLance=false}}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
