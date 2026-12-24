@@ -26,7 +26,7 @@ jobs:
           mkdir www && cp index.html www/
           npm init -y
           npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
-          echo '{"appId":"bf.groupeamis.concours","appName":"Préparation Concours Groupe et Amis","webDir":"www","server":{"url":"https://bassingaherko-art.github.io/preparation-concours/"}}' > capacitor.config.json
+          echo '{"appId":"bf.groupeamis.concours","appName":"Préparation Concours Groupe et Amis","webDir":"www","android":{"appendUserAgent":"ConcoursApp/'"$NUMERO"'"},"server":{"url":"https://bassingaherko-art.github.io/preparation-concours/"}}' > capacitor.config.json
           npx cap add android
           cat > android/app/src/main/java/bf/groupeamis/concours/MainActivity.java <<'EOF'
           package bf.groupeamis.concours;
