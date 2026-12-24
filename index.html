@@ -162,7 +162,9 @@ async function traiter(s){
  async function terminer(){if(fin.disabled)return;fin.disabled=true;
   try{await file;const r=ok(await sb.rpc('terminer',{essai:d.essai,reponses:lireReponses()}));
    fini=true;clearInterval(minuterie);removeEventListener('online',reseau);try{localStorage.removeItem(cle)}catch(x){}
-   for(const c of r.correction){for(const id of c.bonnes){champs[id].lab.style.color='#287B65';champs[id].lab.append(' ✔ bonne réponse')}
+   for(const c of r.correction){const art=champs[c.question];art.querySelector('strong').style.cssText='display:block;color:#0b2d63;background:#fff1b8;font-size:1.1rem;font-weight:800;padding:10px;border-radius:10px';
+    art.querySelectorAll('input:checked').forEach(i=>{if(!c.bonnes.includes(i.value))i.parentElement.style.cssText='display:block;color:#b3261e;background:#fde7e5;padding:8px;border-radius:10px'});
+    for(const id of c.bonnes){champs[id].lab.style.cssText='display:block;color:#fff;background:#0b7a3b;font-weight:800;padding:10px;margin:6px 0;border-radius:10px';champs[id].lab.append(' ✔ bonne réponse')}
     champs[c.question].append(el('p',(c.juste?'Juste. ':'Faux ou sans réponse. ')+(c.explication||'')))}
    f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();barre.remove();
    const{data:med}=await sb.from('media').select('question_id,chemin').eq('contexte','correction').in('question_id',q.map(x=>x.id));for(const m of med||[])image(champs[m.question_id],m.chemin);
