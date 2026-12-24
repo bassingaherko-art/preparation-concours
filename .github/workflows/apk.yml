@@ -42,6 +42,14 @@ jobs:
           }
           EOF
           sed -i "s/versionCode 1\b/versionCode $NUMERO/; s/versionName \"1.0\"/versionName \"1.$NUMERO\"/" android/app/build.gradle
+          grep -o 'data:image/jpeg;base64,[A-Za-z0-9+/=]*' index.html | head -1 | cut -d, -f2 | base64 -d > logo.jpg
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for t in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            for n in ic_launcher ic_launcher_round; do
+              convert logo.jpg -resize "${t#*:}x${t#*:}" "$RES/mipmap-${t%:*}/$n.png"
+            done
+          done
           (cd android && ./gradlew assembleDebug)
           cp android/app/build/outputs/apk/debug/app-debug.apk concours.apk
           echo "$CLE_APK" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/cle.p12"
