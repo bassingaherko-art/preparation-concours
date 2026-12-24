@@ -33,7 +33,11 @@ nav button{margin:0;border-radius:0;background:none;color:#5b6a85;font-size:.8re
 <input name="concours" placeholder="Concours préparé" required>
 <input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe (8 caractères)" required>
 <input name="confirmation" type="password" placeholder="Confirmer le mot de passe" required>
-<label><input type="checkbox" name="ok" required>J’accepte les conditions d’utilisation</label>
+<details><summary>Conditions d’utilisation et confidentialité</summary>
+<p><strong>Utilisation.</strong> Le compte est personnel. Ne partagez pas votre mot de passe et ne diffusez pas les sujets ou corrections sans accord. L’administrateur valide les inscriptions et peut bloquer, suspendre ou supprimer un compte. Un apprenant inactif pendant 7 jours est bloqué.</p>
+<p><strong>Données collectées.</strong> Nom, prénom, numéro, ville, sexe (facultatif), concours préparé, réponses, notes et dates d’activité. Elles servent à gérer votre compte et votre préparation.</p>
+<p><strong>Accès.</strong> Vos notes ne sont pas visibles par les autres apprenants. L’administrateur et les accompagnants autorisés peuvent les consulter. Les données sont hébergées par Supabase (région de Paris) et la page par GitHub.</p>
+<p><strong>Vos droits.</strong> Demandez à l’administrateur du groupe la correction ou la suppression de vos données.</p></details><label><input type="checkbox" name="ok" required>J’accepte les conditions d’utilisation</label>
 <button>Envoyer la demande</button><button type="button" class="lien" data-va="connexion">Retour</button></form>
 
 <form id="oubli" hidden><h2>Récupérer l’accès administrateur</h2>
@@ -53,10 +57,14 @@ nav button{margin:0;border-radius:0;background:none;color:#5b6a85;font-size:.8re
 Bobo-Dioulasso
 Koudougou
 =Ouagadougou est la capitale politique."></textarea><label>Image, audio ou vidéo de la question (à la position du curseur)<input type="file" accept="image/*,audio/*,video/*" data-img="@"></label><label>Image, audio ou vidéo de la correction<input type="file" accept="image/*,audio/*,video/*" data-img="=@"></label><button>Publier le sujet</button></form></details><h3>Sujets</h3><input id="recherche" type="search" placeholder="Rechercher par numéro ou titre"><select id="f-concours"></select><select id="f-matiere"></select><select id="f-annee"></select><select id="f-tri"><option value="numero">Trier par numéro</option><option value="date">Plus récents d’abord</option></select><datalist id="l-concours"></datalist><datalist id="l-matiere"></datalist><div id="sujets"></div><div id="quiz"></div></div>
-<div data-tab="resultats"><h3>Résultats</h3><p id="resume"></p><button id="export" type="button" hidden>Exporter pour Excel</button><div id="resultats"></div></div></div>
-<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><h3>Demandes en attente</h3><div id="demandes"></div><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
+<div data-tab="resultats"><h3>Résultats</h3><p id="resume"></p><select id="s-appr" hidden></select><select id="s-mat"></select><select id="s-per"><option value="0">Toute la période</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select><article id="stats"></article><button id="export" type="button" hidden>Exporter pour Excel</button><div id="resultats"></div></div></div>
+<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><button type="button" id="sauvegarde">Télécharger une sauvegarde</button><h3>Demandes en attente</h3><div id="demandes"></div><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
 <div data-tab="profil"><form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form><form id="profil" class="bienvenue"><h3>Mon profil</h3><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><button>Enregistrer</button></form>
-<form id="motdepasse" class="bienvenue"><h3>Changer mon mot de passe</h3><input name="mdp" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer</button></form><button id="sortir">Se déconnecter</button></div>
+<form id="motdepasse" class="bienvenue"><h3>Changer mon mot de passe</h3><input name="mdp" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer</button></form><details><summary>Conditions d’utilisation et confidentialité</summary>
+<p><strong>Utilisation.</strong> Le compte est personnel. Ne partagez pas votre mot de passe et ne diffusez pas les sujets ou corrections sans accord. L’administrateur valide les inscriptions et peut bloquer, suspendre ou supprimer un compte. Un apprenant inactif pendant 7 jours est bloqué.</p>
+<p><strong>Données collectées.</strong> Nom, prénom, numéro, ville, sexe (facultatif), concours préparé, réponses, notes et dates d’activité. Elles servent à gérer votre compte et votre préparation.</p>
+<p><strong>Accès.</strong> Vos notes ne sont pas visibles par les autres apprenants. L’administrateur et les accompagnants autorisés peuvent les consulter. Les données sont hébergées par Supabase (région de Paris) et la page par GitHub.</p>
+<p><strong>Vos droits.</strong> Demandez à l’administrateur du groupe la correction ou la suppression de vos données.</p></details><button id="sortir">Se déconnecter</button></div>
 <nav><button data-onglet="accueil">🏠<br>Accueil</button><button data-onglet="sujets">📘<br>Sujets</button><button data-onglet="resultats">📈<br>Résultats</button><button data-onglet="gestion" id="ongestion">👥<br>Gestion</button><button data-onglet="profil">👤<br>Profil</button></nav></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -164,13 +172,23 @@ async function traiter(s){
    c.type=x.type==='multiple'?'checkbox':'radio';c.name=x.id;c.value=o.id;c.checked=!!depart[x.id]?.includes(o.id);lab.append(c,o.texte);a.append(lab);champs[o.id]={lab,c}}
   champs[x.id]=a;f.append(a)});
  const fin=el('button','Terminer le sujet');f.append(fin);$('sujets').replaceChildren();$('quiz').replaceChildren(f);
+ const revoir=new Set();try{JSON.parse(localStorage.getItem(cle+'-revoir')||'[]').forEach(x=>revoir.add(x))}catch(x){}
+ let cur=0;const grille=el('div'),nav=el('div');grille.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+ const bouton=(boite,t,f2)=>{const b=el('button',t);b.type='button';b.onclick=f2;boite.append(b);return b};
+ const nums=q.map((x,i)=>{const b=bouton(grille,i+1,()=>montrer(i));b.style.cssText='width:44px;margin:0;padding:8px 0';return b});
+ const avant=bouton(nav,'‹ Précédent',()=>montrer(cur-1)),marque=bouton(nav,'',()=>{const id=q[cur].id;revoir.has(id)?revoir.delete(id):revoir.add(id);try{localStorage.setItem(cle+'-revoir',JSON.stringify([...revoir]))}catch(x){}montrer(cur)}),apres=bouton(nav,'Suivant ›',()=>montrer(cur+1));
+ nav.style.cssText='display:flex;gap:6px';barre.after(grille);fin.before(nav);
+ const repondu=x=>!!f.querySelector(`input[name="${x.id}"]:checked`);
+ function montrer(i){cur=Math.max(0,Math.min(q.length-1,i));q.forEach((x,k)=>{champs[x.id].hidden=k!==cur;const s=nums[k].style;s.background=revoir.has(x.id)?'#f2b90f':repondu(x)?'#0b7a3b':'#8894ab';s.border=k===cur?'3px solid #0b2d63':'0'});
+  avant.disabled=!cur;apres.disabled=cur===q.length-1;marque.textContent=revoir.has(q[cur].id)?'Retirer ★':'À revoir ★'}
+ montrer(0);
  const lireReponses=()=>Object.fromEntries(q.map(x=>[x.id,[...f.querySelectorAll(`input[name="${x.id}"]:checked`)].map(c=>c.value)]));
  let file=Promise.resolve(),fini=false,minuterie;
  const sauver=()=>{const r=lireReponses();try{localStorage.setItem(cle,JSON.stringify(r))}catch(x){}
   etat.textContent=' Enregistrement…';
   file=file.then(async()=>{if(fini)return;const{error}=await sb.rpc('sauver',{essai:d.essai,reponses:r});
    etat.textContent=error?' Pas encore envoyé, gardé sur le téléphone':' Réponses enregistrées'}).catch(()=>{etat.textContent=' Hors connexion'})};
- f.onchange=sauver;
+ f.onchange=()=>{montrer(cur);delete fin.dataset.sur;fin.textContent='Terminer le sujet';sauver()};
  const reseau=()=>{if(!fini&&f.isConnected)sauver()};addEventListener('online',reseau);
  async function terminer(){if(fin.disabled)return;fin.disabled=true;
   try{await file;const r=ok(await sb.rpc('terminer',{essai:d.essai,reponses:lireReponses()}));
@@ -179,12 +197,12 @@ async function traiter(s){
     art.querySelectorAll('input:checked').forEach(i=>{if(!c.bonnes.includes(i.value))i.parentElement.style.cssText='display:block;color:#b3261e;background:#fde7e5;padding:8px;border-radius:10px'});
     for(const id of c.bonnes){champs[id].lab.style.cssText='display:block;color:#fff;background:#0b7a3b;font-weight:800;padding:10px;margin:6px 0;border-radius:10px';champs[id].lab.append(' ✔ bonne réponse')}
     champs[c.question].append(el('p',(c.juste?'Juste. ':'Faux ou sans réponse. ')+(c.explication||'')))}
-   f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();barre.remove();
+   f.querySelectorAll('input').forEach(c=>c.disabled=true);fin.remove();barre.remove();grille.remove();nav.remove();q.forEach(x=>champs[x.id].hidden=false);try{localStorage.removeItem(cle+'-revoir')}catch(x){}
    const{data:med}=await sb.from('media').select('question_id,chemin').eq('contexte','correction').in('question_id',q.map(x=>x.id));for(const m of med||[])image(champs[m.question_id],m.chemin);
    const note=el('h3',`Note : ${r.note}/20 (${r.bonnes} justes, ${r.mauvaises} fausses, ${r.sans_reponse} sans réponse)`);
    const retour=el('button','Retour aux sujets');retour.type='button';retour.onclick=()=>ouvrir();f.prepend(note);f.append(retour);note.scrollIntoView()
   }catch(x){fin.disabled=false;dire(x.message)}}
- f.onsubmit=e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;fin.textContent='Appuyez encore pour confirmer';return}terminer()};
+ f.onsubmit=e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;const n=q.filter(repondu).length;fin.textContent=`${n} répondue(s), ${q.length-n} sans réponse, ${revoir.size} à revoir. Appuyez encore pour terminer`;return}terminer()};
  if(d.reste===null)temps.textContent='Sans limite de temps.';
  else{const limite=Date.now()+d.reste*1000;let essaiAuto=0;
   const tic=()=>{if(!f.isConnected)return clearInterval(minuterie);const n=Math.max(0,Math.round((limite-Date.now())/1000));
@@ -193,9 +211,18 @@ async function traiter(s){
   minuterie=setInterval(tic,1000);tic()}
 }
 async function resultats(p,peut){
- const admin=peut('resultats.lire');let q=sb.from('attempts').select('note,soumise_le,profiles(nom,prenom),subject_versions(subjects!subject_versions_subject_id_fkey(numero,titre))').not('note','is',null).order('soumise_le',{ascending:false}).limit(100);
+ const admin=peut('resultats.lire');let q=sb.from('attempts').select('note,bonnes,mauvaises,sans_reponse,soumise_le,user_id,profiles(nom,prenom),subject_versions(subjects!subject_versions_subject_id_fkey(numero,titre,subject_categories(categories(nom,type))))').not('note','is',null).order('soumise_le',{ascending:false}).limit(1000);
  if(!admin)q=q.eq('user_id',p.id);
- const l=ok(await q),notes=l.map(a=>+a.note);
+ const tout=ok(await q),mat=a=>a.subject_versions?.subjects?.subject_categories?.map(x=>x.categories).find(c=>c?.type==='matiere')?.nom||'Sans matière';
+ const remplir=(id,titre,paires)=>{const s=$(id),v=s.value;s.replaceChildren(new Option(titre,''),...[...new Map(paires)].map(([k,t])=>new Option(t,k)));s.value=v;if(s.selectedIndex<0)s.value=''};
+ $('s-appr').hidden=!admin;remplir('s-appr','Tous les apprenants',admin?tout.map(a=>[a.user_id,a.profiles?.prenom+' '+a.profiles?.nom]):[]);remplir('s-mat','Toutes les matières',tout.map(a=>[mat(a),mat(a)]));
+ const jours=+$('s-per').value,l=tout.filter(a=>(!$('s-appr').value||a.user_id===$('s-appr').value)&&(!$('s-mat').value||mat(a)===$('s-mat').value)&&(!jours||Date.now()-new Date(a.soumise_le)<jours*864e5)),notes=l.map(a=>+a.note);
+ for(const id of['s-appr','s-mat','s-per'])$(id).onchange=()=>resultats(p,peut).catch(x=>dire(x.message));
+ const somme=(t,k)=>t.reduce((s,a)=>s+(+a[k]||0),0),taux=t=>{const tot=somme(t,'bonnes')+somme(t,'mauvaises')+somme(t,'sans_reponse');return tot?Math.round(100*somme(t,'bonnes')/tot):0};
+ const boite=$('stats');boite.replaceChildren(el('strong',`Taux de réussite : ${taux(l)} %`));
+ const barreStat=(t,pc)=>{const d=el('div',t),fond=el('div'),b=el('div');fond.style.cssText='background:#dbe2ee;border-radius:6px';b.style.cssText=`width:${pc}%;height:10px;background:#0b7a3b;border-radius:6px`;fond.append(b);d.append(fond);boite.append(d)};
+ for(const m of new Set(l.map(mat))){const t=l.filter(a=>mat(a)===m);barreStat(`${m} : ${taux(t)} % (${t.length} essai(s))`,taux(t))}
+ if(l.length){boite.append(el('strong','Progression (10 derniers essais)'));for(const a of l.slice(0,10).reverse())barreStat(`${new Date(a.soumise_le).toLocaleDateString('fr-FR')} : ${a.note}/20`,a.note*5)}
  $('resume').textContent=notes.length?`${notes.length} essai(s), moyenne ${(notes.reduce((a,b)=>a+b,0)/notes.length).toFixed(2)}/20, meilleure ${Math.max(...notes)}/20, dernière ${notes[0]}/20`:'Aucun résultat.';
  $('resultats').replaceChildren();$('export').hidden=!l.length||!!window.Capacitor?.isNativePlatform?.();
  for(const a of l){const s=a.subject_versions?.subjects;carte($('resultats'),`${admin?a.profiles.prenom+' '+a.profiles.nom+', ':''}${s?'Sujet '+s.numero+' : '+s.titre:'Ancien sujet'}, ${a.note}/20, ${new Date(a.soumise_le).toLocaleString('fr-FR')}`,[])}
@@ -312,6 +339,13 @@ async function tableau(){
  const a=el('article');a.append(el('strong','Dernières activités'));
  for(const x of s.activites)a.append(el('div',`${x.action.replace(/_/g,' ')}, ${new Date(x.cree_le).toLocaleString('fr-FR')}`));
  $('tableau').replaceChildren(g,a)}
+$('sauvegarde').onclick=async()=>{if(window.Capacitor?.isNativePlatform?.())return dire('Faites la sauvegarde sur la version web.');
+ const b=$('sauvegarde');b.disabled=true;dire('Préparation de la sauvegarde…');
+ try{const tout={date:new Date().toISOString()};
+  for(const[t,...cles]of[['profiles','id'],['user_permissions','user_id','permission'],['registration_requests','id'],['categories','id'],['subjects','id'],['subject_categories','subject_id','category_id'],['subject_versions','id'],['questions','id'],['answer_options','id'],['correct_answers','option_id'],['explanations','id'],['media','id'],['attempts','id'],['attempt_answers','attempt_id','question_id'],['notifications','id'],['account_blocks','id'],['audit_logs','id']]){
+   const lignes=[];for(let d=0;;){let r=sb.from(t).select('*');for(const c of cles)r=r.order(c);const x=ok(await r.range(d,d+999));if(!x.length)break;lignes.push(...x);d+=x.length}tout[t]=lignes}
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(tout)],{type:'application/json'}));a.download='sauvegarde-'+tout.date.slice(0,10)+'.json';a.click();dire('Sauvegarde téléchargée. Gardez-la en lieu privé.')
+ }catch(x){dire(x.message)}b.disabled=false};
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
