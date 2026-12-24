@@ -25,9 +25,10 @@ jobs:
           test -n "$CLE_APK" || { echo "Secret CLE_APK manquant"; exit 1; }
           mkdir www && cp index.html www/
           npm init -y
-          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0 @capacitor/push-notifications@6.0.5
           echo '{"appId":"bf.groupeamis.concours","appName":"Préparation Concours Groupe et Amis","webDir":"www","android":{"appendUserAgent":"ConcoursApp/'"$NUMERO"'"},"server":{"url":"https://bassingaherko-art.github.io/preparation-concours/"}}' > capacitor.config.json
           npx cap add android
+          echo '{"project_info":{"project_number":"870714351857","project_id":"preparation-concours-cbd96","storage_bucket":"preparation-concours-cbd96.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:870714351857:android:bc7bdae5c20ab05d778950","android_client_info":{"package_name":"bf.groupeamis.concours"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBV2nqN4hvClVI51mKpKbBL74F2aeIc9gk"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > android/app/google-services.json
           cat > android/app/src/main/java/bf/groupeamis/concours/MainActivity.java <<'EOF'
           package bf.groupeamis.concours;
           import android.os.Bundle;
