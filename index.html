@@ -194,6 +194,15 @@ document.querySelectorAll('[data-onglet]').forEach(b=>b.onclick=()=>{dire('');on
 function montrerOubli(){let a=new URLSearchParams(location.search).has('admin');try{a=a||localStorage.getItem('appareil-admin')==='1'}catch(x){}$('lienoubli').hidden=!a}
 montrerOubli();
 document.querySelectorAll('input[type=password]').forEach(champ=>{const lab=el('label'),c=el('input');c.type='checkbox';lab.append(c,'Voir le mot de passe');champ.after(lab);c.onchange=()=>champ.type=c.checked?'text':'password'});
+async function miseAJour(){
+ const m=navigator.userAgent.match(/ConcoursApp\/(\d+)/);if(!m&&!window.Capacitor?.isNativePlatform?.())return;
+ try{const r=await(await fetch('https://api.github.com/repos/bassingaherko-art/preparation-concours/releases/latest')).json();
+  const n=+String(r.tag_name).slice(1),apk=r.assets?.find(a=>a.name==='concours.apk');if(!apk||n<9||n<=+(m?.[1]||0))return;
+  const a=el('article'),l=el('a','Mettre à jour');a.className='bienvenue';l.href=apk.browser_download_url;
+  l.style.cssText='display:block;text-align:center;background:#0b2d63;color:#fff;padding:12px;border-radius:12px';
+  a.append(el('strong','Nouvelle version disponible'),el('p','Téléchargez, ouvrez le fichier puis choisissez « Mettre à jour ». Ne désinstallez pas.'),l);document.querySelector('main').prepend(a)
+ }catch(x){}}
+miseAJour();
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
