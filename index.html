@@ -220,11 +220,33 @@ $('recherche').oninput=filtrer;
 $('export').onclick=()=>{const lignes=[...document.querySelectorAll('#resultats article')].map(a=>'"'+a.textContent.replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"');
  const l=el('a');l.href=URL.createObjectURL(new Blob(['\ufeffRésultat\n'+lignes.join('\n')],{type:'text/csv'}));l.download='resultats.csv';l.click()};
 const net=t=>String(t??'').replace(/<br\s*\/?>/gi,' ').replace(/\s+/g,' ').trim();
-function tableau(src){const m=/(?:const|let|var)\s+S\s*=\s*\[/.exec(src);if(!m)return null;let i=m.index+m[0].length-1,n=0,c='';
- for(let k=i;k<src.length;k++){const x=src[k];if(c){if(x==='\\')k++;else if(x===c)c=''}else if(x==='"')c=x;else if(x==='[')n++;else if(x===']'&&!--n)return JSON.parse(src.slice(i,k+1))}return null}
-function depuisHtml(src){const S=tableau(src);if(!S)throw new Error('Ce HTML n’a pas le même modèle que votre exemple');
- const q=S.flatMap(s=>s.q);return{titre:new DOMParser().parseFromString(src,'text/html').title,nombre:q.length,
- texte:q.map(x=>[net(x[0]),...x[1].map((o,i)=>([].concat(x[2]).includes(i)?'*':'')+net(o)),...(net(x[4]||x[3])?['='+net(x[4]||x[3])]:[])].join('\n')).join('\n\n')}}
+function litteral(src,i){
+ const erreur=()=>{throw new Error('Ce fichier HTML n’a pas pu être lu. Envoyez-le à votre développeur pour adapter l’import.')};
+ const saut=()=>{for(;;){const m=/^(\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/.exec(src.slice(i,i+2000));if(!m)return;i+=m[0].length}};
+ const texte=()=>{const g=src[i++];let s='';while(i<src.length&&src[i]!==g){let c=src[i++];if(c==='\\'){c=src[i++];
+   if(c==='u'){const h=src[i]==='{'?src.slice(i+1,src.indexOf('}',i)):src.slice(i,i+4);i+=src[i]==='{'?h.length+2:4;c=String.fromCodePoint(parseInt(h,16))}
+   else if(c==='x'){c=String.fromCharCode(parseInt(src.slice(i,i+2),16));i+=2}else c={n:'\n',t:'\t',r:''}[c]??c}s+=c}i++;return s};
+ const valeur=n=>{if(n>30)erreur();saut();const c=src[i];
+  if(c==='"'||c==="'"||c==='`'){let s=texte();saut();while(src[i]==='+'){i++;s+=valeur(n+1);saut()}return s}
+  if(c==='['||c==='{'){const tab=c==='[',fin=tab?']':'}',r=tab?[]:{};i++;
+   for(;;){saut();if(src[i]===fin){i++;return r}if(i>=src.length)erreur();
+    if(tab)r.push(valeur(n+1));else{let k;if(/["'`]/.test(src[i]))k=texte();else{const m=/^[\p{L}\p{N}_$]+/u.exec(src.slice(i,i+100));if(!m)erreur();k=m[0];i+=k.length}
+     saut();if(src[i++]!==':')erreur();const v=valeur(n+1);if(k!=='__proto__')r[k]=v}
+    saut();if(src[i]===',')i++;else if(src[i]!==fin)erreur()}}
+  const m=/^(-?\d+(\.\d+)?|true|false|null)/.exec(src.slice(i,i+40));if(!m)erreur();i+=m[0].length;return JSON.parse(m[0])};
+ return valeur(0)}
+function depuisHtml(src){
+ const champ=(o,...k)=>{for(const x of k)if(o?.[x]!==undefined)return o[x]};
+ const question=x=>{const a=Array.isArray(x),e=a?x[0]:champ(x,'q','question','enonce','text','titre'),o=a?x[1]:champ(x,'o','options','choices','choix','reponses','r','opts','p'),c=a?x[2]:champ(x,'a','answer','answers','correct','c','bonne','rep','ans','k','good'),ex=a?x[4]||x[3]:champ(x,'e','exp','explication','explanation','com','x');
+  if(typeof e!=='string'||!Array.isArray(o)||o.length<2)return null;
+  const bonnes=[].concat(c??[]).map(v=>typeof v==='string'&&/^[a-f]$/i.test(v)?v.toLowerCase().charCodeAt(0)-97:typeof v==='string'&&/^\d+$/.test(v)?+v:typeof v==='string'?o.indexOf(v):v);
+  return{e,o:o.map((t,i)=>({t:typeof t==='string'?t:champ(t,'t','text','texte','label'),ok:bonnes.includes(i)||!!champ(t,'ok','correct','c')})),ex:typeof ex==='string'?ex:''}};
+ const q=[],chercher=v=>{const x=question(v);if(x)return q.push(x);if(v&&typeof v==='object')Object.values(v).forEach(chercher)};
+ const re=/(?:const|let|var)\s+[\p{L}\p{N}_$]+\s*=\s*(?=[\[{])/gu;let m;
+ while((m=re.exec(src))){try{chercher(litteral(src,m.index+m[0].length))}catch(x){}}
+ if(!q.length)throw new Error('Aucune question trouvée dans ce HTML. Envoyez-moi le fichier pour adapter l’import.');
+ return{titre:new DOMParser().parseFromString(src,'text/html').title,nombre:q.length,sans:q.map((x,i)=>x.o.some(o=>o.ok)?0:i+1).filter(Boolean),
+  texte:q.map(x=>[net(x.e),...x.o.map(o=>(o.ok?'*':'')+net(o.t)),...(net(x.ex)?['='+net(x.ex)]:[])].join('\n')).join('\n\n')}}
 async function depuisPdf(f){const lib=await new Promise((ok,ko)=>{if(window.pdfjsLib)return ok(pdfjsLib);const s=el('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>ok(pdfjsLib);s.onerror=()=>ko(new Error('Lecture PDF indisponible'));document.head.append(s)});
  lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
