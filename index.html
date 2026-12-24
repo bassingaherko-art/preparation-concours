@@ -49,18 +49,18 @@ nav button{margin:0;border-radius:0;background:none;color:#5b6a85;font-size:.8re
 <input name="mdp" type="password" minlength="8" placeholder="8 caractères minimum" required><button>Enregistrer</button></form>
 
 <section id="espace" hidden>
-<div data-tab="accueil"><div class="bienvenue"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><div id="tableau" hidden></div><h3>Notifications</h3><div id="notifs"></div></div>
+<div data-tab="accueil"><div class="bienvenue"><img id="maphoto" alt="Ma photo" hidden style="width:72px;height:72px;border-radius:50%;object-fit:cover"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><div id="tableau" hidden></div><h3>Notifications</h3><div id="notifs"></div></div>
 <div id="zone"><div data-tab="sujets"><details id="creer" hidden><summary>Créer un sujet</summary><form id="sujet">
-<label>Importer un sujet (HTML ou PDF)<input type="file" id="importer" accept=".html,.htm,.pdf,text/html,application/pdf"></label><input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required><label>Niveau<select name="niveau" required><option value="">Choisir le niveau</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select></label><label>Concours<select data-choix="concours"></select><input name="concours" placeholder="Nom du concours" required></label><label>Matière<select data-choix="matiere"></select><input name="matiere" placeholder="Nom de la matière" required></label><label>Année<input name="annee" type="number" min="1990" max="2100" placeholder="Ex. : 2027" required></label><input name="bareme" type="number" min="1" max="1000" placeholder="Note sur (20 par défaut)"><label><input type="checkbox" name="partielle"> Notation partielle des choix multiples</label><input name="duree" type="number" min="0" placeholder="Durée en minutes (vide = sans chronomètre)">
+<label>Importer un sujet (HTML ou PDF)<input type="file" id="importer" accept=".html,.htm,.pdf,text/html,application/pdf"></label><input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required><label>Niveau<select name="niveau"><option value="">Niveau (facultatif)</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select></label><label>Concours<select data-choix="concours"></select><input name="concours" placeholder="Nom du concours (facultatif)"></label><label>Matière<select data-choix="matiere"></select><input name="matiere" placeholder="Nom de la matière (facultatif)"></label><label>Année<input name="annee" type="number" min="1990" max="2100" placeholder="Facultatif, ex. : 2027"></label><input name="bareme" type="number" min="1" max="1000" placeholder="Note sur (20 par défaut)"><label><input type="checkbox" name="partielle"> Notation partielle des choix multiples</label><input name="duree" type="number" min="0" placeholder="Durée en minutes (vide = sans chronomètre)">
 <p>Une question par bloc, blocs séparés par une ligne vide. * devant chaque bonne réponse. = devant l’explication.</p>
 <textarea name="texte" rows="12" style="width:100%;box-sizing:border-box;font:inherit" required placeholder="Capitale du Burkina Faso ?
 *Ouagadougou
 Bobo-Dioulasso
 Koudougou
-=Ouagadougou est la capitale politique."></textarea><label>Image, audio ou vidéo de la question (à la position du curseur)<input type="file" accept="image/*,audio/*,video/*" data-img="@"></label><label>Image, audio ou vidéo de la correction<input type="file" accept="image/*,audio/*,video/*" data-img="=@"></label><button>Publier le sujet</button></form></details><h3>Sujets</h3><input id="recherche" type="search" placeholder="Rechercher par numéro ou titre"><select id="f-niveau"><option value="">Tous les niveaux</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select><select id="f-concours"></select><select id="f-matiere"></select><select id="f-annee"></select><select id="f-tri"><option value="numero">Trier par numéro</option><option value="date">Plus récents d’abord</option></select><datalist id="l-concours"></datalist><datalist id="l-matiere"></datalist><div id="sujets"></div><div id="quiz"></div></div>
+=Ouagadougou est la capitale politique."></textarea><label>Image, audio ou vidéo de la question (à la position du curseur)<input type="file" accept="image/*,audio/*,video/*" data-img="@"></label><label>Image, audio ou vidéo de la correction<input type="file" accept="image/*,audio/*,video/*" data-img="=@"></label><label>Enregistrement<select name="etat"><option value="publie">Publier maintenant</option><option value="brouillon">Enregistrer en brouillon</option><option value="planifie">Planifier la publication</option></select></label><label>Date et heure (si planifié)<input name="quand" type="datetime-local"></label><button>Enregistrer le sujet</button></form></details><h3>Sujets</h3><input id="recherche" type="search" placeholder="Rechercher par numéro ou titre"><select id="f-niveau"><option value="">Tous les niveaux</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select><select id="f-concours"></select><select id="f-matiere"></select><select id="f-annee"></select><select id="f-tri"><option value="numero">Trier par numéro</option><option value="date">Plus récents d’abord</option></select><datalist id="l-concours"></datalist><datalist id="l-matiere"></datalist><div id="sujets"></div><div id="quiz"></div></div>
 <div data-tab="resultats"><h3>Résultats</h3><p id="resume"></p><select id="s-appr" hidden></select><select id="s-mat"></select><select id="s-per"><option value="0">Toute la période</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select><article id="stats"></article><button id="export" type="button" hidden>Exporter pour Excel</button><button id="pdf" type="button">Exporter en PDF</button><div id="resultats"></div></div></div>
 <div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><button type="button" id="sauvegarde">Télécharger une sauvegarde</button><h3>Demandes en attente</h3><div id="demandes"></div><details><summary>Créer un compte</summary><form id="nouveaucompte"><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="telephone" type="tel" placeholder="Numéro à 8 chiffres" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe provisoire" required><button>Créer et activer</button></form></details><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
-<div data-tab="profil"><form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form><form id="profil" class="bienvenue"><h3>Mon profil</h3><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><button>Enregistrer</button></form>
+<div data-tab="profil"><form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form><article><label>Ma photo de profil<input type="file" id="photo" accept="image/*"></label></article><form id="profil" class="bienvenue"><h3>Mon profil</h3><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><button>Enregistrer</button></form>
 <form id="motdepasse" class="bienvenue"><h3>Changer mon mot de passe</h3><input name="mdp" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer</button></form><details><summary>Conditions d’utilisation et confidentialité</summary>
 <p><strong>Utilisation.</strong> Le compte est personnel. Ne partagez pas votre mot de passe et ne diffusez pas les sujets ou corrections sans accord. L’administrateur valide les inscriptions et peut bloquer, suspendre ou supprimer un compte. Un apprenant inactif pendant 7 jours est bloqué.</p>
 <p><strong>Données collectées.</strong> Nom, prénom, numéro, ville, sexe (facultatif), concours préparé, réponses, notes et dates d’activité. Elles servent à gérer votre compte et votre préparation.</p>
@@ -85,7 +85,7 @@ function carte(boite,texte,actions){const a=document.createElement('article');a.
 async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
- voir('espace');for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
+ voir('espace');$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
  const droits=new Set(p.role==='accompagnant'&&p.statut==='actif'?ok(await sb.from('user_permissions').select('permission').eq('user_id',p.id)).map(x=>x.permission):[]);
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
@@ -98,7 +98,7 @@ async function ouvrir(){
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
  for(const r of d){const u=r.profiles,traiter=v=>async()=>{ok(await sb.rpc('traiter_demande',{demande:r.id,accepter:v}));dire(v?'Demande acceptée':'Demande refusée');await ouvrir()};
   carte($('demandes'),`${u.nom} ${u.prenom}, ${u.telephone}, ${u.ville}, ${u.concours}`,[['Accepter',traiter(true)],['Refuser',traiter(false)]])}
- const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut').neq('role','admin').order('nom'));
+ const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut,photo').neq('role','admin').order('nom'));
  $('comptes').replaceChildren();
  for(const u of c){const champ=document.createElement('input');champ.type='password';champ.placeholder='Nouveau mot de passe';const vl=el('label'),vc=el('input');vc.type='checkbox';vl.append(vc,'Voir le mot de passe');vc.onchange=()=>champ.type=vc.checked?'text':'password';
   carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
@@ -113,6 +113,7 @@ async function ouvrir(){
   if(u.statut==='actif'){agir('Bloquer','Ce compte ne pourra plus travailler.',gerer('bloquer'));agir('Suspendre','L’accès sera suspendu jusqu’à réactivation.',gerer('suspendre'))}
   if(u.statut==='suspendu'||u.statut==='desactive')agir('Réactiver','',gerer('reactiver'));
   agir('Supprimer le compte','Le compte et toutes ses notes seront effacés définitivement.',()=>fonction('admin-comptes',{action:'supprimer',user_id:u.id}))}
+  if(u.photo){const i=el('img');i.alt='';i.style.cssText='width:48px;height:48px;border-radius:50%;object-fit:cover;display:block';$('comptes').lastChild.firstChild.after(i);photo(i,u.photo)}
   if(u.statut==='bloque'){const b=el('button','Débloquer le compte');b.onclick=async()=>{try{ok(await sb.rpc('debloquer',{compte:u.id}));await ouvrir();dire('Compte débloqué')}catch(x){dire(x.message)}};$('comptes').lastChild.append(b)}}
 }
 envoi('connexion',async v=>{const id=v.id.trim(),email=id.includes('@')?id:id.replace(/[\s.-]/g,'').replace(/^(\+|00)226/,'')+'@numero.invalid';
@@ -129,23 +130,26 @@ const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  images:l.filter(x=>x[0]==='@').map(x=>x.slice(1)),images_correction:l.filter(x=>x.startsWith('=@')).map(x=>x.slice(2)),options:l.filter(x=>x[0]!=='='&&x[0]!=='@').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='='&&x[1]!=='@').map(x=>x.slice(1).trim()).join(' ')}))}
 envoi('sujet',async(v,f)=>{const d={num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)},id=f.dataset.id;
- const cree=ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:d));
+ if(v.etat==='planifie'&&!(new Date(v.quand)>new Date()))throw new Error('Choisissez une date et une heure à venir');
+ const cree=ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:{...d,publier:false}));f.dataset.id=id||cree;
  ok(await sb.rpc('fixer_duree',{sujet:id||cree,minutes:+v.duree||0}));
  ok(await sb.rpc('fixer_bareme',{sujet:id||cree,sur:+v.bareme||20,partielle:!!v.partielle}));
- ok(await sb.rpc('classer_sujet',{sujet:id||cree,concours:v.concours,matiere:v.matiere,annee_sujet:+v.annee||null,niveau:v.niveau}));fermer();dire(id?'Sujet modifié':'Sujet publié');await ouvrir()});
+ ok(await sb.rpc('classer_sujet',{sujet:id||cree,concours:v.concours,matiere:v.matiere,annee_sujet:+v.annee||null,niveau:v.niveau}));ok(await sb.rpc('etat_sujet',{sujet:id||cree,etat:v.etat,quand:v.etat==='planifie'?new Date(v.quand).toISOString():null}));
+ fermer();dire({publie:'Sujet publié',brouillon:'Brouillon enregistré',planifie:'Publication planifiée'}[v.etat]);await ouvrir()});
 function fermer(){const f=$('sujet');f.reset();delete f.dataset.id;$('creer').open=false;
- $('creer').querySelector('summary').textContent='Créer un sujet';f.querySelector('button').textContent='Publier le sujet'}
+ $('creer').querySelector('summary').textContent='Créer un sujet';f.querySelector('button').textContent='Enregistrer le sujet'}
 async function modifier(s){
  const q=ok(await sb.from('questions').select('id,enonce,answer_options(id,texte,position),explanations(texte),media(contexte,chemin)').eq('version_id',s.version_publiee).order('position'));
  const bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('question_id',q.map(x=>x.id))).map(x=>x.option_id));
  const version=ok(await sb.from('subject_versions').select('duree_minutes,bareme').eq('id',s.version_publiee).single());
- const f=$('sujet');f.dataset.id=s.id;for(const t of['niveau','concours','matiere','annee'])f.elements[t].value=s[t]||'';f.duree.value=version.duree_minutes||'';f.elements.bareme.value=version.bareme;
+ const f=$('sujet');f.dataset.id=s.id;f.elements.etat.value=s.publier_le?'planifie':s.statut==='publie'?'publie':'brouillon';
+ f.elements.quand.value=s.publier_le?new Date(new Date(s.publier_le)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):'';for(const t of['niveau','concours','matiere','annee'])f.elements[t].value=s[t]||'';f.duree.value=version.duree_minutes||'';f.elements.bareme.value=version.bareme;
  const m=ok(await sb.from('questions').select('methode').eq('version_id',s.version_publiee));f.elements.partielle.checked=m.some(x=>x.methode==='partielle');f.numero.value=s.numero;f.titre.value=s.titre;
  f.texte.value=q.map(x=>[x.enonce,...x.answer_options.sort((a,b)=>a.position-b.position).map(o=>(bonnes.has(o.id)?'*':'')+o.texte),...x.explanations.map(e=>'='+e.texte),...x.media.map(m=>(m.contexte==='enonce'?'@':'=@')+m.chemin)].join('\n')).join('\n\n');
- $('creer').querySelector('summary').textContent='Modifier le sujet '+s.numero;f.querySelector('button').textContent='Enregistrer les modifications';
+ $('creer').querySelector('summary').textContent='Modifier le sujet '+s.numero;f.querySelector('button').textContent='Enregistrer le sujet';
  $('creer').hidden=false;$('creer').open=true;onglet('sujets');$('creer').scrollIntoView()}
 async function listeSujets(admin,peut){
- const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,annee,publie_le,subject_categories(categories(nom,type))').in('statut',admin?['publie','depublie']:['publie']).order($('f-tri').value==='date'?'publie_le':'numero',{ascending:$('f-tri').value!=='date'}));
+ const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,publier_le,annee,publie_le,subject_categories(categories(nom,type))').in('statut',admin?['publie','depublie','brouillon']:peut('sujets.creer')?['publie','brouillon']:['publie']).order($('f-tri').value==='date'?'publie_le':'numero',{ascending:$('f-tri').value!=='date'}));
  for(const s of l)for(const[k,t]of[['concours','concours'],['matiere','matiere'],['niveau','categorie']])s[k]=s.subject_categories.map(x=>x.categories).find(c=>c?.type===t)?.nom||'';
  const toutes=admin||peut('sujets.creer')?ok(await sb.from('categories').select('nom,type')):[];
  for(const t of['concours','matiere']){const c=document.querySelector(`[data-choix="${t}"]`),base=t==='matiere'?['Culture générale','Français','Mathématiques','Psychotechnique']:[];
@@ -157,11 +161,12 @@ async function listeSujets(admin,peut){
  for(const s of l){const publie=s.statut==='publie',actions=publie?[['Commencer',()=>traiter(s)]]:[];
   if(peut('sujets.modifier'))actions.push(['Modifier',()=>modifier(s)]);
   if(peut('sujets.creer'))actions.push(['Dupliquer',async()=>{await modifier(s);const f=$('sujet');delete f.dataset.id;f.elements.titre.value+=' (copie)';f.elements.numero.value='';
-   $('creer').querySelector('summary').textContent='Copie à publier';f.querySelector('button').textContent='Publier le sujet'}]);
+   $('creer').querySelector('summary').textContent='Copie à publier';f.querySelector('button').textContent='Enregistrer le sujet'}]);
+  if(!publie&&peut('sujets.publier'))actions.push([s.statut==='depublie'?'Republier':'Publier maintenant',async()=>{ok(await sb.rpc('etat_sujet',{sujet:s.id,etat:'publie'}));await ouvrir();dire('Sujet publié')}]);
   if(admin&&publie)actions.push(['Dépublier',async()=>{ok(await sb.from('subjects').update({statut:'depublie'}).eq('id',s.id));await ouvrir()}]);
   if(admin){let sur=0;actions.push(['Supprimer',async()=>{if(!sur){sur=1;dire('Supprimer le sujet '+s.numero+' effacera aussi les notes obtenues sur ce sujet. Appuyez encore sur Supprimer pour confirmer.');setTimeout(()=>sur=0,8000);return}
    ok(await sb.rpc('supprimer_sujet',{sujet:s.id}));await ouvrir();dire('Sujet supprimé')}])}
-  carte($('sujets'),`Sujet ${s.numero} : ${s.titre}${publie?'':' (dépublié)'}${[s.niveau,s.concours,s.matiere,s.annee].filter(Boolean).map(x=>' · '+x).join('')}`,actions);Object.assign($('sujets').lastChild.dataset,{niveau:s.niveau,concours:s.concours,matiere:s.matiere,annee:s.annee||''})}
+  carte($('sujets'),`Sujet ${s.numero} : ${s.titre}${publie?'':s.statut==='depublie'?' (dépublié)':s.publier_le?' (planifié le '+new Date(s.publier_le).toLocaleString('fr-FR')+')':' (brouillon)'}${[s.niveau,s.concours,s.matiere,s.annee].filter(Boolean).map(x=>' · '+x).join('')}`,actions);Object.assign($('sujets').lastChild.dataset,{niveau:s.niveau,concours:s.concours,matiere:s.matiere,annee:s.annee||''})}
  filtrer();return l.length
 }
 async function traiter(s){
@@ -357,6 +362,12 @@ $('pdf').onclick=()=>print();
 envoi('nouveaucompte',async(v,f)=>{await fonction('inscription',{...v,accepte_conditions:true});
  const tel=v.telephone.replace(/[\s.-]/g,'').replace(/^(\+|00)226/,''),d=ok(await sb.from('registration_requests').select('id,profiles!inner(telephone)').eq('statut','en_attente').eq('profiles.telephone',tel));
  if(d[0])ok(await sb.rpc('traiter_demande',{demande:d[0].id,accepter:true}));f.reset();await ouvrir();dire('Compte créé et activé')});
+async function photo(img,chemin){const{data}=await sb.storage.from('avatars').createSignedUrl(chemin,3600);if(data)img.src=data.signedUrl}
+$('photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;dire('Envoi de la photo…');
+ try{const bm=await createImageBitmap(f),m=Math.min(bm.width,bm.height),c=el('canvas');c.width=c.height=400;c.getContext('2d').drawImage(bm,(bm.width-m)/2,(bm.height-m)/2,m,m,0,0,400,400);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),{data:{user}}=await sb.auth.getUser(),chemin=user.id+'/photo.jpg';
+  ok(await sb.storage.from('avatars').upload(chemin,blob,{upsert:true,contentType:'image/jpeg'}));ok(await sb.from('profiles').update({photo:chemin}).eq('id',user.id));await ouvrir();dire('Photo enregistrée')
+ }catch(x){dire(x.message)}e.target.value=''};
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
