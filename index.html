@@ -61,7 +61,7 @@ Bobo-Dioulasso
 Koudougou
 =Ouagadougou est la capitale politique."></textarea><label>Image, audio ou vidéo de la question (à la position du curseur)<input type="file" accept="image/*,audio/*,video/*" data-img="@"></label><label>Image, audio ou vidéo de la correction<input type="file" accept="image/*,audio/*,video/*" data-img="=@"></label><label>Enregistrement<select name="etat"><option value="publie">Publier maintenant</option><option value="brouillon">Enregistrer en brouillon</option><option value="planifie">Planifier la publication</option></select></label><label>Date et heure (si planifié)<input name="quand" type="datetime-local"></label><button>Enregistrer le sujet</button></form></details><h3>Sujets</h3><input id="recherche" type="search" placeholder="Rechercher par numéro ou titre"><select id="f-niveau"><option value="">Tous les niveaux</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select><select id="f-concours"></select><select id="f-matiere"></select><select id="f-annee"></select><select id="f-tri"><option value="numero">Trier par numéro</option><option value="date">Plus récents d’abord</option></select><datalist id="l-concours"></datalist><datalist id="l-matiere"></datalist><div id="sujets"></div><div id="quiz"></div></div>
 <div data-tab="resultats"><h3>Résultats</h3><p id="resume"></p><select id="s-appr" hidden></select><select id="s-mat"></select><select id="s-per"><option value="0">Toute la période</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select><article id="stats"></article><button id="export" type="button" hidden>Exporter pour Excel</button><button id="pdf" type="button">Exporter en PDF</button><div id="resultats"></div></div></div>
-<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><button type="button" id="sauvegarde">Télécharger une sauvegarde</button><h3>Demandes en attente</h3><div id="demandes"></div><details><summary>Créer un compte</summary><form id="nouveaucompte"><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="telephone" type="tel" placeholder="Numéro à 8 chiffres" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe provisoire" required><button>Créer et activer</button></form></details><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
+<div data-tab="gestion"><div id="admin" hidden><form id="annonce"><h3>Envoyer une annonce</h3><textarea name="texte" rows="3" maxlength="1000" required></textarea><button>Envoyer à tous</button></form><button type="button" id="sauvegarde">Télécharger une sauvegarde</button><button type="button" id="structure">Télécharger la structure du serveur</button><h3>Demandes en attente</h3><div id="demandes"></div><details><summary>Créer un compte</summary><form id="nouveaucompte"><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="telephone" type="tel" placeholder="Numéro à 8 chiffres" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><input name="mot_de_passe" type="password" minlength="8" placeholder="Mot de passe provisoire" required><button>Créer et activer</button></form></details><h3>Comptes</h3><input id="chercher" type="search" placeholder="Nom, numéro, bloque, suspendu…"><div id="comptes"></div></div></div>
 <div data-tab="profil"><form id="recup"><h3>E-mail de récupération</h3><input name="email" type="email" placeholder="Votre e-mail" required><button>Enregistrer l’e-mail</button></form><article><label>Ma photo de profil<input type="file" id="photo" accept="image/*"></label></article><form id="profil" class="bienvenue"><h3>Mon profil</h3><input name="nom" placeholder="Nom" required><input name="prenom" placeholder="Prénom" required><input name="ville" placeholder="Ville" required><input name="concours" placeholder="Concours préparé" required><button>Enregistrer</button></form>
 <form id="motdepasse" class="bienvenue"><h3>Changer mon mot de passe</h3><input name="mdp" type="password" minlength="8" placeholder="Nouveau mot de passe" required><button>Changer</button></form><details><summary>Conditions d’utilisation et confidentialité</summary>
 <p><strong>Utilisation.</strong> Le compte est personnel. Ne partagez pas votre mot de passe et ne diffusez pas les sujets ou corrections sans accord. L’administrateur valide les inscriptions et peut bloquer, suspendre ou supprimer un compte. Un apprenant inactif pendant 7 jours est bloqué.</p>
@@ -172,9 +172,21 @@ async function listeSujets(admin,peut){
   carte($('sujets'),`Sujet ${s.numero} : ${s.titre}${publie?'':s.statut==='depublie'?' (dépublié)':s.publier_le?' (planifié le '+new Date(s.publier_le).toLocaleString('fr-FR')+')':' (brouillon)'}${[s.niveau,s.concours,s.matiere,s.annee].filter(Boolean).map(x=>' · '+x).join('')}`,actions);Object.assign($('sujets').lastChild.dataset,{niveau:s.niveau,concours:s.concours,matiere:s.matiere,annee:s.annee||''})}
  filtrer();return l.length
 }
+function presenter(options,graine,melange){
+ const re=/^\s*([a-f])\s*[).]\s*/i,lettres=options.every((o,i)=>re.exec(o.texte)?.[1].toLowerCase()==='abcdef'[i]);
+ let l=options.map(o=>({id:o.id,texte:lettres?o.texte.replace(re,''):o.texte}));
+ const fixe=l.some(o=>/^\s*[a-f]\s*$/i.test(o.texte)||/(^|\s)([A-F]|[a-f]\))\s*(et|ou|,)\s*([A-F]|[a-f]\))(\s|\.|$)/.test(o.texte)||/réponses? [a-f](\s|$)|précédent|ci-dessus/i.test(o.texte));
+ if(melange&&!fixe){const fin=o=>/^(toutes? |aucune?( |$)|les (deux|trois))/i.test(o.texte.trim()),libres=l.filter(o=>!fin(o)),avant=libres.map(o=>o.id).join();
+  let h=2166136261;for(const c of graine)h=Math.imul(h^c.charCodeAt(0),16777619);
+  const hasard=()=>{h=Math.imul(h^(h>>>15),2246822507)^Math.imul(h^(h>>>13),3266489909);return(h>>>0)/4294967296};
+  for(let i=libres.length-1;i>0;i--){const j=Math.floor(hasard()*(i+1));[libres[i],libres[j]]=[libres[j],libres[i]]}
+  if(libres.length>1&&libres.map(o=>o.id).join()===avant)libres.push(libres.shift());
+  l=[...libres,...l.filter(fin)]}
+ return l.map((o,i)=>({id:o.id,texte:/^\s*[a-f]\s*$/i.test(o.texte)?o.texte:'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i]+') '+o.texte}))}
 async function traiter(s){
  const q=ok(await sb.from('questions').select('id,enonce,type,answer_options(id,texte,position),media(contexte,chemin)').eq('version_id',s.version_publiee).order('position'));
  const d=ok(await sb.rpc('demarrer',{version:s.version_publiee})),cle='essai-'+d.essai;
+ const{data:{session}}=await sb.auth.getSession(),{count:dejaFaits}=await sb.from('attempts').select('id',{count:'exact',head:true}).eq('version_id',s.version_publiee).eq('user_id',session.user.id).not('soumise_le','is',null);
  let local=null;try{local=JSON.parse(localStorage.getItem(cle))}catch(x){}
  const depart=local||d.reponses;
  const f=el('form'),barre=el('p'),temps=el('strong'),etat=el('span');
@@ -183,7 +195,7 @@ async function traiter(s){
  q.forEach((x,i)=>{const a=el('article');a.append(el('strong',`${i+1}. ${x.enonce}`));
   if(x.type==='multiple')a.append(el('div','Plusieurs réponses possibles'));
   x.media.filter(m=>m.contexte==='enonce').forEach(m=>image(a,m.chemin));
-  for(const o of x.answer_options.sort((m,n)=>m.position-n.position)){const lab=el('label'),c=el('input');lab.style.display='block';
+  for(const o of presenter(x.answer_options.sort((m,n)=>m.position-n.position),d.essai+x.id,dejaFaits>0)){const lab=el('label'),c=el('input');lab.style.display='block';
    c.type=x.type==='multiple'?'checkbox':'radio';c.name=x.id;c.value=o.id;c.checked=!!depart[x.id]?.includes(o.id);lab.append(c,o.texte);a.append(lab);champs[o.id]={lab,c}}
   champs[x.id]=a;f.append(a)});
  const fin=el('button','Terminer le sujet');f.append(fin);$('sujets').replaceChildren();$('quiz').replaceChildren(f);
@@ -383,6 +395,8 @@ async function activerPush(){const C=window.Capacitor;if(pushLance||!C?.isPlugin
   if(d.receive==='granted')await P.register()}catch(x){pushLance=false}}
 let estAdmin=false;
 $('videlues').onclick=async()=>{try{const{data:{user}}=await sb.auth.getUser();ok(await sb.from('notifications').delete().eq('user_id',user.id).not('lu_le','is',null));await notifications();dire('Notifications lues supprimées')}catch(x){dire(x.message)}};
+$('structure').onclick=async()=>{if(window.Capacitor?.isNativePlatform?.())return dire('Faites ce téléchargement sur la version web.');
+ try{const a=el('a');a.href=URL.createObjectURL(new Blob([ok(await sb.rpc('exporter_structure'))],{type:'application/sql'}));a.download='structure-serveur.sql';a.click()}catch(x){dire(x.message)}};
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
