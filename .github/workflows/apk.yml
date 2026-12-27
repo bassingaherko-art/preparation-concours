@@ -52,8 +52,9 @@ jobs:
               convert logo.jpg -resize "${t#*:}x${t#*:}" "$RES/mipmap-${t%:*}/$n.png"
             done
           done
-          (cd android && ./gradlew assembleDebug)
-          cp android/app/build/outputs/apk/debug/app-debug.apk concours.apk
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
+          (cd android && ./gradlew assembleRelease)
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk concours.apk
           echo "$CLE_APK" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/cle.p12"
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$SIGNER" sign --ks "$RUNNER_TEMP/cle.p12" --ks-pass pass:android concours.apk
