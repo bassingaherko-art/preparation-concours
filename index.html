@@ -51,7 +51,7 @@ body.traitement #recherche,body.traitement [id^="f-"],body.traitement #creer,bod
 <input name="mdp" type="password" minlength="8" placeholder="8 caractères minimum" required><button>Enregistrer</button></form>
 
 <section id="espace" hidden>
-<div data-tab="accueil"><div class="bienvenue"><img id="maphoto" alt="Ma photo" hidden style="width:72px;height:72px;border-radius:50%;object-fit:cover"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><div id="tableau" hidden></div><h3>Notifications</h3><button type="button" id="videlues" hidden>Supprimer les notifications lues</button><div id="notifs"></div></div>
+<div data-tab="accueil"><div class="bienvenue"><img id="maphoto" alt="Ma photo" hidden style="width:72px;height:72px;border-radius:50%;object-fit:cover"><h2 id="bonjour"></h2><p id="etat"></p></div><article id="chiffres"></article><div id="tableau" hidden></div><h3>Notifications</h3><button type="button" id="videannonces" hidden>Effacer les annonces de sujets chez tous</button><button type="button" id="videlues" hidden>Supprimer les notifications lues</button><div id="notifs"></div></div>
 <div id="zone"><div data-tab="sujets"><details id="creer" hidden><summary>Créer un sujet</summary><form id="sujet">
 <label>Importer un sujet (HTML ou PDF)<input type="file" id="importer" accept=".html,.htm,.pdf,text/html,application/pdf"></label><input name="numero" type="number" placeholder="Numéro du sujet" required><input name="titre" placeholder="Titre" required><label>Niveau<select name="niveau"><option value="">Niveau (facultatif)</option><option value="BEPC / BAC">BEPC / BAC</option><option value="Licence">Licence</option></select></label><label>Concours<select data-choix="concours"></select><input name="concours" placeholder="Nom du concours (facultatif)"></label><label>Matière<select data-choix="matiere"></select><input name="matiere" placeholder="Nom de la matière (facultatif)"></label><label>Année<input name="annee" type="number" min="1990" max="2100" placeholder="Facultatif, ex. : 2027"></label><input name="bareme" type="number" min="1" max="1000" placeholder="Note sur (20 par défaut)"><label><input type="checkbox" name="partielle"> Notation partielle des choix multiples</label><input name="duree" type="number" min="0" placeholder="Durée en minutes (vide = sans chronomètre)">
 <p>Une question par bloc, blocs séparés par une ligne vide. * devant chaque bonne réponse. = devant l’explication.</p>
@@ -87,7 +87,7 @@ function carte(boite,texte,actions){const a=document.createElement('article');a.
 async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
- voir('espace');activerPush();estAdmin=p.role==='admin'&&p.statut==='actif';$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
+ voir('espace');activerPush();estAdmin=p.role==='admin'&&p.statut==='actif';$('videannonces').hidden=!estAdmin;$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
  const droits=new Set(p.role==='accompagnant'&&p.statut==='actif'?ok(await sb.from('user_permissions').select('permission').eq('user_id',p.id)).map(x=>x.permission):[]);
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
@@ -410,6 +410,9 @@ $('voirapercu').onclick=()=>{const c=$('sujet').elements,q=lire(c.texte.value),b
  alerte.style.cssText='font-weight:800;color:'+(fautes.length?'#b3261e':'#0b7a3b');
  const retour=el('button','Modifier le texte');retour.type='button';retour.onclick=()=>{boite.replaceChildren();c.texte.scrollIntoView()};boite.append(retour);titre.scrollIntoView()};
 $('sujet').addEventListener('input',()=>$('apercu').replaceChildren());
+let surAnnonces=0;
+$('videannonces').onclick=async()=>{if(!surAnnonces){surAnnonces=1;dire('Les messages « Nouveau sujet publié » seront effacés chez tous les utilisateurs. Les sujets restent. Appuyez encore pour confirmer.');setTimeout(()=>surAnnonces=0,8000);return}
+ surAnnonces=0;try{const{count,error}=await sb.from('notifications').delete({count:'exact'}).eq('titre','Nouveau sujet publié');if(error)throw error;await notifications();dire(count+' annonce(s) effacée(s)')}catch(x){dire(x.message)}};
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
