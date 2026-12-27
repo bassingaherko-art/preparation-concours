@@ -86,6 +86,7 @@ function carte(boite,texte,actions){const a=document.createElement('article');a.
 
 async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
+ if((await sb.rpc('prendre_session')).data===false)return expulser();
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
  voir('espace');activerPush();estAdmin=p.role==='admin'&&p.statut==='actif';$('videannonces').hidden=$('videacceptees').hidden=!estAdmin;$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
@@ -127,7 +128,7 @@ envoi('inscription',async(v,f)=>{if(v.mot_de_passe!==v.confirmation)throw new Er
 envoi('oubli',async v=>{ok(await sb.auth.resetPasswordForEmail(v.email,{redirectTo:location.origin+location.pathname}));dire('Si ce compte existe, un lien vient d’être envoyé.')});
 envoi('nouveau',async v=>{ok(await sb.auth.updateUser({password:v.mdp}));dire('Mot de passe modifié');await ouvrir()});
 envoi('recup',async v=>{await fonction('admin-comptes',{action:'mon_email',email:v.email});dire('E-mail enregistré. Connectez-vous désormais avec cet e-mail.')});
-$('sortir').onclick=async()=>{if(jetonPush){await sb.rpc('retirer_jeton',{jeton:jetonPush});pushLance=false;await window.Capacitor.Plugins.PushNotifications.removeAllListeners()}await sb.auth.signOut();dire('');voir('connexion')};
+$('sortir').onclick=async()=>{if(jetonPush){await sb.rpc('retirer_jeton',{jeton:jetonPush});pushLance=false;await window.Capacitor.Plugins.PushNotifications.removeAllListeners()}await sb.auth.signOut({scope:'local'});dire('');voir('connexion')};
 const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  images:l.filter(x=>x[0]==='@').map(x=>x.slice(1)),images_correction:l.filter(x=>x.startsWith('=@')).map(x=>x.slice(2)),options:l.filter(x=>x[0]!=='='&&x[0]!=='@').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='='&&x[1]!=='@').map(x=>x.slice(1).trim()).join(' ')}))}
@@ -416,6 +417,10 @@ $('videannonces').onclick=async()=>{if(!surAnnonces){surAnnonces=1;dire('Les mes
 let surAcceptees=0;
 $('videacceptees').onclick=async()=>{if(!surAcceptees){surAcceptees=1;dire('Les messages « Votre inscription est acceptée » seront effacés chez tous. Les comptes restent actifs. Appuyez encore pour confirmer.');setTimeout(()=>surAcceptees=0,8000);return}
  surAcceptees=0;try{const{count,error}=await sb.from('notifications').delete({count:'exact'}).eq('titre','Votre inscription est acceptée');if(error)throw error;await notifications();dire(count+' message(s) effacé(s)')}catch(x){dire(x.message)}};
+async function expulser(){await sb.auth.signOut({scope:'local'});jetonPush=null;pushLance=false;try{await window.Capacitor?.Plugins?.PushNotifications?.removeAllListeners()}catch(x){}
+ $('quiz').replaceChildren();document.body.classList.remove('traitement');voir('connexion');dire('Votre compte vient d’être ouvert sur un autre appareil. Vous avez été déconnecté ici.')}
+async function surveiller(){if($('espace').hidden||document.hidden)return;if((await sb.rpc('prendre_session')).data===false)await expulser()}
+setInterval(surveiller,20000);document.addEventListener('visibilitychange',surveiller);
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
