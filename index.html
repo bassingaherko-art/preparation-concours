@@ -330,40 +330,63 @@ async function depuisPdf(f){const lib=await new Promise((ok,ko)=>{if(window.pdfj
  const r=await analyserPdf(doc,(w,h)=>{const c=el('canvas');c.width=w;c.height=h;return c});
  return{...r,titre:r.titre||f.name.replace(/\.pdf$/i,''),pdf:true}}
 async function analyserPdf(doc,toile){
- const lignes=[];
+ const unites=[],bords=new Map(),mark=/(?:^|\s)[A-Fa-f]\s*\)|^\s*[A-F]\s*[.\-]\s/;
  for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),vue=page.getViewport({scale:2}),c=toile(vue.width,vue.height),ctx=c.getContext('2d');
   await page.render({canvasContext:ctx,viewport:vue}).promise;
-  const rouge=(x,y,w,h)=>{const p=ctx.getImageData(x,y,Math.max(1,w),Math.max(1,h)).data;let r=0,e=0,s=0;
-   for(let i=0;i<p.length;i+=4){if(p[i]+p[i+1]+p[i+2]<500){e++;if(Math.max(p[i],p[i+1],p[i+2])-Math.min(p[i],p[i+1],p[i+2])>80)r++}else if(p[i]>200&&p[i+1]>185&&p[i+2]<125)s++}return(e>0&&r/e>.35)||s/(p.length/4)>.3};
-  let l='';
-  for(const it of(await page.getTextContent()).items){
-   if(it.str.trim()){const[x,y]=vue.convertToViewportPoint(it.transform[4],it.transform[5]),h=Math.hypot(it.transform[2],it.transform[3])*2,w=it.width*2;let d=0;
-    for(const m of it.str.split(/(?=\b[A-F]\))/)){l+=m;if(m.trim()&&rouge(x+w*d/it.str.length,y-h*.8,w*m.length/it.str.length,h))l+='\u0001';d+=m.length}}
-   else l+=it.str;
-   if(it.hasEOL){lignes.push(l);l=''}}
-  lignes.push(l)}
- const q=[];let titre='',expl=false,cle=false;
- for(let brut of lignes){
-  brut=brut.replace(/^([\s\u0001]*)(?:\([\s\u0001]*)?([A-Fa-f])\s*(\u0001?)\s*(?:[.\-]\s+|\)\s*)/,'$1$2$3) ');const l=brut.replace(/\u0001/g,'').replace(/\s+/g,' ').trim();if(!l)continue;
-  if(q.length>=3&&/^(corrig[ée]s?|grille (de )?(correction|r[ée]ponses)|r[ée]ponses|cl[ée] de correction)\s*:?$/i.test(l)){cle=true;continue}
-  if(cle){for(const m of l.matchAll(/(\d{1,3})\s*[-.):=]?\s*([A-F]+(?:\s*(?:,|et)\s*[A-F]+)*)(?![a-zé])/g))for(const x of m[2].match(/[A-F]/g))for(const o of q[+m[1]-1]?.o||[])if(o.t[0].toUpperCase()===x)o.r=true;continue}
-  const t=l.match(/Sujet\s*N\s*[°ºo]\s*\d+.*/i);if(t){titre=t[0];continue}
-  if(/^(Institut de Pr[ée]pa|Inscrivez-vous|Date\s*:|BIRBA|M\.\s*BIRBA|[-–]\s*CONCOURS|Bonne (inspiration|chance))|^[\d\s\/.]{8,}$|^[‘’«»“”\s]+$/i.test(l))continue;
-  const num=l.match(/^(?:Q(?:uestion)?\s*)?(\d{1,3})(?:\s*[.)\-:\/°]|\s|$)\s*(.*)/i);
-  if(num&&+num[1]===q.length+1){q.push({e:num[2],o:[],x:''});expl=false;continue}
-  const c=q[q.length-1];if(!c)continue;
+  const W=c.width,H=c.height,px=ctx.getImageData(0,0,W,H).data,traits=[];
+  for(let y=0;y<H;y++){let run=0,max=0;for(let x=0;x<W;x++){const i=(y*W+x)*4;if(px[i]+px[i+1]+px[i+2]<380){if(++run>max)max=run}else run=0}
+   if(max>W*.55&&(!traits.length||y-traits[traits.length-1]>6))traits.push(y);else if(max>W*.55)traits[traits.length-1]=y}
+  const couleur=(x,y,w,h)=>{let r=0,o=0,e=0,s=0,t=0;for(let j=Math.max(0,y|0);j<Math.min(H,y+h);j++)for(let k=Math.max(0,x|0);k<Math.min(W,x+w);k++){const i=(j*W+k)*4,a=px[i],b=px[i+1],d=px[i+2];t++;
+    if(a>200&&b>185&&d<125)s++;if(a+b+d<500){e++;if(a>150&&b<110&&d<110)r++;else if(a+b+d<420&&Math.max(a,b,d)-Math.min(a,b,d)>80)o++}}
+   return(e&&r/e>.3?'R':'')+((e&&o/e>.35)||(t&&s/t>.3)?'C':'')};
+  const items=[];
+  for(const it of(await page.getTextContent()).items){if(!it.str.trim())continue;
+   const[x,y]=vue.convertToViewportPoint(it.transform[4],it.transform[5]),h=Math.hypot(it.transform[2],it.transform[3])*2,w=it.width*2;
+   let italique=false;try{italique=/italic|oblique/i.test(page.commonObjs.get(it.fontName).name)}catch(e){}
+   let d=0;const parts=it.str.split(/(?=\b[A-Fa-f]\))/);
+   for(const m of parts){const x1=x+w*d/it.str.length,w1=w*m.length/it.str.length;d+=m.length;if(m.trim())items.push({s:m,x:x1,y:y-h*.35,w:w1,h,italique,c:couleur(x1,y-h*.75,w1,h*.95),col:x1>W*.76&&/^\s*[A-Da-d]{1,4}\s*$/.test(m)&&!/\)/.test(m)})}}
+  const lignesDe=l=>{l.sort((a,b)=>a.y-b.y||a.x-b.x);const out=[];for(const i of l){const d=out[out.length-1];if(d&&Math.abs(d.y-i.y)<i.h*.45)d.i.push(i);else out.push({y:i.y,i:[i]})}
+   return out.map(g=>{g.i.sort((a,b)=>a.x-b.x);let t='',fin=null,m=[];for(const i of g.i){if(fin!==null&&i.x-fin>i.h*.15&&!/\s$/.test(t))t+=' ';const d=t.length;t+=i.s;fin=i.x+i.w;if(i.c)m.push([d,t.length,i.c])}
+    return{t,m,y:g.y,x:g.i[0].x,it:g.i.every(i=>i.italique),page:n}})};
+  const reps=l=>l.filter(i=>i.col).map(i=>i.s.trim().toUpperCase()).join(''),corps=l=>lignesDe(l.filter(i=>!i.col));
+  const bandes=[];let reste=items;
+  for(let k=0;k+1<traits.length;k++){const l=reste.filter(i=>i.y>traits[k]&&i.y<=traits[k+1]);if(!l.length)continue;
+   const lg=corps(l);if(lg.filter(x=>/(^|\s)a\s*[).]/i.test(x.t)).length===1){bandes.push({y:traits[k],table:{lignes:lg,rep:reps(l)}});reste=reste.filter(i=>!l.includes(i))}}
+  const libres=[];for(const g of corps(reste))libres.push({y:g.y,ligne:g});for(const i of reste.filter(i=>i.col))libres.push({y:i.y,rep:i.s.trim().toUpperCase()});
+  const tout=[...bandes,...libres].sort((a,b)=>a.y-b.y);
+  for(const u of tout){if(u.ligne&&(u.y<H*.09||u.y>H*.91)){const k=u.ligne.t.replace(/[\d\s]+/g,'');u.bord=k;bords.set(k,(bords.get(k)||0)+1)}unites.push(u)}}
+ const inutile=u=>u.bord!==undefined&&bords.get(u.bord)>=Math.max(3,doc.numPages/2);
+ const q=[];let cur=null,titre='',grille=false;
+ const ignorer=/^(Institut de Pr[ée]pa|Inscrivez-vous|Date\s*:|BIRBA|M\.\s*BIRBA|[-–]\s*CONCOURS|Formation Etudes|Contacts? |Page \d|solution$|Cadre de recherche)|^[\d\s\/.]{8,}$|^[‘’«»“”\s]+$/i;
+ const repondre=(c,s)=>{for(const o of c.o)if(s.toUpperCase().includes(o.t[0].toUpperCase()))o.rep=true};
+ const lire1=(g,c)=>{let t=g.t,marques=g.m;
+  const re=/(^|\s)\(?([A-Fa-f])\s*\)\s*|^\s*([A-Fa-f])\s*[.\-]\s+/g,pos=[];let m;while((m=re.exec(t)))pos.push({d:m.index+(m[1]?m[1].length:0),f:re.lastIndex,l:m[2]||m[3]});
+  const propre=s=>s.replace(/\s+/g,' ').trim();
+  if(!pos.length){const l=propre(t);if(!l)return;const o=c.o[c.o.length-1];
+   if(/^[….]{4,}/.test(l)||/^commentaire/i.test(l)){c.expl=true;c.x+=' '+l.replace(/^[….]+/,'')}else if(c.expl||(o&&g.it)){c.expl=true;c.x+=' '+l}else if(o){o.t+=' '+l;for(const x of marques)o.c+=x[2]}else c.e+=' '+l;return}
+  const avant=propre(t.slice(0,pos[0].d));if(avant){const o=c.o[c.o.length-1];if(o)o.t+=' '+avant;else c.e+=' '+avant}
+  pos.forEach((p,k)=>{const fin=k+1<pos.length?pos[k+1].d:t.length,txt=propre(t.slice(p.f,fin));c.o.push({t:p.l+') '+txt,c:marques.filter(x=>x[0]<fin&&x[1]>p.f).map(x=>x[2]).join('')})})};
+ for(const u of unites){
+  if(u.table){const c={e:'',o:[],x:''};for(const g of u.table.lignes){const s=g.t.trim();if(/^\d{1,3}\s*[).]?$/.test(s))continue;g.t=g.t.replace(/^\s*\d{1,3}\s*[).]?\s+(?=\D)/,'');lire1(g,c)}
+   if(c.o.length>1&&/^a/i.test(c.o[0].t)){repondre(c,u.table.rep);q.push(c);cur=null}else if(cur){for(const g of u.table.lignes)lire1(g,cur)}continue}
+  if(u.rep){if(cur&&!grille)repondre(cur,u.rep);continue}
+  if(!u.ligne||inutile(u))continue;const g=u.ligne,l=g.t.replace(/\s+/g,' ').trim();if(!l||ignorer.test(l))continue;
+  const s=l.match(/Sujet\s*N?\s*[°ºo]?\s*\d+.*/i);if(s&&!titre&&q.length<1&&!cur){titre=s[0];continue}
+  if(/^bonne (inspiration|chance|r[ée]flexion)/i.test(l)){cur=null;continue}
+  if(q.length>=3&&/^(corrig[ée]s?|grille (de )?(correction|r[ée]ponses)|r[ée]ponses|cl[ée] de correction)\s*:?$/i.test(l)){grille=true;continue}
+  if(grille){for(const m of l.matchAll(/(\d{1,3})\s*[-.):=]?\s*([A-F]+)(?![a-zé])/g))if(q[m[1]-1])repondre(q[m[1]-1],m[2]);continue}
   const rep=l.match(/^(?:bonnes?\s+)?r[ée]ponses?\s*:\s*([A-F](?:\s*(?:,|et)?\s*[A-F])*)\s*\.?$/i);
-  if(rep){for(const x of rep[1].toUpperCase().match(/\b[A-F]\b/g)||[])for(const o of c.o)if(o.t.toUpperCase().startsWith(x))o.r=true;continue}
-  if(/^[….]{4,}/.test(l)){expl=true;continue}
-  if(expl){c.x+=' '+l;continue}
-  const morceaux=brut.split(/(?=(?:^|\s)[A-Fa-f][\s\u0001]*\))|(?<=\u0001)(?=[A-Fa-f][\s\u0001]*\))/).map(s=>({r:s.includes('\u0001'),t:s.replace(/\u0001/g,'').replace(/\s+/g,' ').trim()})).filter(m=>m.t);
-  const debut=morceaux.findIndex(m=>/^[A-Fa-f]\s*\)/.test(m.t));
-  if(debut<0){const o=c.o[c.o.length-1];if(o){o.t+=' '+l;o.r=o.r||brut.includes('\u0001')}else c.e+=' '+l}
-  else{for(const m of morceaux.slice(0,debut)){const o=c.o[c.o.length-1];if(o)o.t+=' '+m.t;else c.e+=' '+m.t}c.o.push(...morceaux.slice(debut))}}
- if(!q.length)throw new Error('Aucune question reconnue (un PDF scanné ne peut pas être lu)');
- for(const x of q)if(x.o.length>2&&x.o.every(o=>o.r))x.o.forEach(o=>o.r=false);
- return{titre,nombre:q.length,sans:q.map((x,i)=>x.o.some(o=>o.r)?0:i+1).filter(Boolean),
-  texte:q.map(x=>[x.e.trim(),...x.o.map(o=>(o.r?'*':'')+o.t),...(x.x.trim()?['='+x.x.trim()]:[])].join('\n')).join('\n\n')}}
+  if(rep){if(cur){repondre(cur,(rep[1].toUpperCase().match(/[A-F]/g)||[]).join(''));cur.clos=true}continue}
+  const num=l.match(/^(?:Q(?:uestion)?\s*)?(\d{1,3})\s*[).](?!\d)\s*(.*)$/i)||l.match(/^(\d{1,3})(?:\s+(?=[A-ZÀ-Ü«])|$)(.*)$/);
+  if(num&&!(cur&&!cur.o.length&&!/[).]/.test(l.slice(0,5)))){cur={e:num[2],o:[],x:''};q.push(cur);continue}
+  if(!cur)continue;
+  if(cur.clos){continue}lire1(g,cur)}
+ const garde=q.filter(x=>x.o.length>1&&x.e.trim());
+ if(!garde.length)throw new Error('Aucune question lisible. Un PDF scanné (photo) ne peut pas être lu.');
+ const toutes=garde.flatMap(x=>x.o),rouge=toutes.filter(o=>o.c.includes('R')).length>=Math.max(2,garde.length*.3);
+ for(const x of garde){for(const o of x.o)o.ok=o.rep||o.c.includes(rouge?'R':'C');if(!x.o.some(o=>o.rep)&&x.o.length>2&&x.o.every(o=>o.ok))x.o.forEach(o=>o.ok=false)}
+ return{titre,nombre:garde.length,sans:garde.map((x,i)=>x.o.some(o=>o.ok)?0:i+1).filter(Boolean),
+  texte:garde.map(x=>[x.e.trim(),...x.o.map(o=>(o.ok?'*':'')+o.t),...(x.x.trim()?['='+x.x.trim()]:[])].join('\n')).join('\n\n')}}
 $('importer').onchange=async e=>{const f=e.target.files[0];if(!f)return;dire('Lecture du fichier…');
  try{const r=/\.pdf$/i.test(f.name)||f.type==='application/pdf'?await depuisPdf(f):depuisHtml(await f.text()),c=$('sujet').elements;
   c.titre.value=r.titre;c.numero.value=(r.titre.match(/(?:sujet\D{0,5})(\d+)/i)||f.name.match(/sujet\D{0,5}(\d+)/i)||[])[1]||c.numero.value;c.texte.value=r.texte;
