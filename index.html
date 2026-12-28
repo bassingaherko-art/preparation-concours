@@ -329,7 +329,7 @@ miseAJour();
 async function notifications(){
  const l=ok(await sb.from('notifications').select('id,titre,message,lu_le').order('cree_le',{ascending:false}).limit(30)),n=l.filter(x=>!x.lu_le).length;
  $('notifs').replaceChildren();if(!l.length)$('notifs').textContent='Aucune notification.';
- for(const x of l)carte($('notifs'),`${x.lu_le?'':'🔔 '}${x.titre}${x.message?' : '+x.message:''}`,[...(x.lu_le?[]:[['Marquer comme lue',async()=>{ok(await sb.from('notifications').update({lu_le:new Date().toISOString()}).eq('id',x.id));await notifications()}]]),['Supprimer',async()=>{ok(await sb.from('notifications').delete().eq('id',x.id));await notifications()}]]);
+ for(const x of l)carte($('notifs'),`${x.lu_le?'':'🔔 '}${x.titre}${x.message?' : '+x.message:''}`,[...(x.titre==='Question signalée'?[['Voir la question signalée',voirSignalements]]:[]),...(x.lu_le?[]:[['Marquer comme lue',async()=>{ok(await sb.from('notifications').update({lu_le:new Date().toISOString()}).eq('id',x.id));await notifications()}]]),['Supprimer',async()=>{ok(await sb.from('notifications').delete().eq('id',x.id));await notifications()}]]);
  $('videlues').hidden=!(estAdmin&&l.some(x=>x.lu_le));
  document.querySelector('[data-onglet="accueil"]').innerHTML='🏠<br>Accueil'+(n?` (${n})`:'')}
 envoi('annonce',async(v,f)=>{ok(await sb.rpc('annoncer',{texte:v.texte}));f.reset();dire('Annonce envoyée')});
@@ -438,9 +438,9 @@ const filtrerComptes=()=>{const t=$('chercher').value.toLowerCase();document.que
 $('chercher').oninput=filtrerComptes;
 async function tableau(){
  const s=ok(await sb.rpc('tableau_de_bord')),g=el('div');g.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
- for(const[nom,cle,page,filtre]of[['Apprenants','apprenants','gestion','(apprenant'],['Actifs','actifs','gestion','actif)'],['Bloqués','bloques','gestion','bloque'],['Demandes en attente','demandes','gestion',''],['Accompagnants','accompagnants','gestion','accompagnant'],['Sujets créés','sujets','sujets'],['Publiés','publies','sujets'],['Dépubliés','depublies','sujets','dépublié'],['Questions','questions','sujets'],['Essais','essais','resultats'],['Notifications non lues','notifications','accueil']]){
+ for(const[nom,cle,page,filtre]of[['Apprenants','apprenants','gestion','(apprenant'],['Actifs','actifs','gestion','actif)'],['Bloqués','bloques','gestion','bloque'],['Demandes en attente','demandes','gestion',''],['Accompagnants','accompagnants','gestion','accompagnant'],['Sujets créés','sujets','sujets'],['Publiés','publies','sujets'],['Dépubliés','depublies','sujets','dépublié'],['Questions','questions','sujets'],['Essais','essais','resultats'],['Questions signalées','signalements','gestion','signales'],['Notifications non lues','notifications','accueil']]){
   const b=el('button'),n=el('div',s[cle]);n.style.fontSize='1.7rem';b.append(n,nom);b.style.margin='0';
-  b.onclick=()=>{onglet(page);if(page==='gestion'){$('chercher').value=filtre;filtrerComptes()}if(page==='sujets'){$('recherche').value=filtre||'';filtrer()}if(page==='accueil')$('notifs').scrollIntoView()};g.append(b)}
+  b.onclick=()=>{onglet(page);if(filtre==='signales')return voirSignalements();if(page==='gestion'){$('chercher').value=filtre;filtrerComptes()}if(page==='sujets'){$('recherche').value=filtre||'';filtrer()}if(page==='accueil')$('notifs').scrollIntoView()};g.append(b)}
  const a=el('article');a.append(el('strong','Dernières activités'));
  for(const x of s.activites)a.append(el('div',`${x.action.replace(/_/g,' ')}, ${new Date(x.cree_le).toLocaleString('fr-FR')}`));
  $('tableau').replaceChildren(g,a)}
@@ -466,7 +466,7 @@ async function activerPush(){const C=window.Capacitor;if(pushLance||!C?.isPlugin
  try{const P=C.Plugins.PushNotifications;
   await P.addListener('registration',async t=>{jetonPush=t.value;await sb.rpc('enregistrer_jeton',{jeton:t.value})});
   await P.addListener('pushNotificationReceived',()=>notifications().catch(()=>{}));
-  await P.addListener('pushNotificationActionPerformed',()=>{onglet('accueil');notifications().catch(()=>{})});
+  await P.addListener('pushNotificationActionPerformed',a=>{if(a.notification?.title==='Question signalée'||a.notification?.data?.titre==='Question signalée')voirSignalements().catch(()=>{});else onglet('accueil');notifications().catch(()=>{})});
   let d=await P.checkPermissions();if(d.receive!=='granted')d=await P.requestPermissions();
   if(d.receive==='granted')await P.register()}catch(x){pushLance=false}}
 let estAdmin=false;
@@ -541,16 +541,17 @@ async function classement(p){
  else if(!r.rang)c.append(el('div','Traitez un sujet pour être classé.'));
  else{const g=el('div',`${r.rang}${r.rang===1?'er':'e'} sur ${r.participants}`);g.style.cssText='font-size:1.8rem;font-weight:800;color:#0b2d63';c.append(g,el('div',`Moyenne au premier essai : ${r.moyenne} % sur ${r.sujets} sujet(s). Les autres ne voient pas vos notes.`))}}
 async function signales(){
- const l=ok(await sb.from('signalements').select('id,motif,cree_le,profiles(nom,prenom),questions(enonce,version_id,answer_options(id,texte,position))').is('traite_le',null).order('cree_le')),boite=$('signales');
+ const l=ok(await sb.from('signalements').select('id,motif,cree_le,profiles(nom,prenom),questions(enonce,version_id,subject_versions(subject_id),answer_options(id,texte,position))').is('traite_le',null).order('cree_le')),boite=$('signales');
  boite.replaceChildren();if(!l.length)boite.textContent='Aucun signalement.';
- for(const x of l){const s=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,annee,publier_le,subject_categories(categories(nom,type))').eq('version_publiee',x.questions.version_id).maybeSingle());
+ for(const x of l){const s=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,annee,publier_le,subject_categories(categories(nom,type))').eq('id',x.questions.subject_versions.subject_id).maybeSingle());
   if(s)for(const[k,t]of[['concours','concours'],['matiere','matiere'],['niveau','categorie']])s[k]=s.subject_categories.map(y=>y.categories).find(c=>c?.type===t)?.nom||'';
-  const actions=[];if(s)actions.push(['Modifier le sujet '+s.numero,()=>modifier(s)]);
+  const actions=[];if(s&&peutIci('sujets.modifier'))actions.push(['Corriger le sujet '+s.numero,()=>modifier(s)]);
   const rep=el('textarea');rep.rows=3;rep.maxLength=1000;rep.placeholder='Votre réponse au candidat : correction faite, ou pourquoi la réponse est juste';
-  actions.push(['Répondre et clôturer',async()=>{if(!rep.value.trim())return dire('Écrivez votre réponse au candidat');try{ok(await sb.rpc('traiter_signalement',{signalement:x.id,commentaire:rep.value}));await signales();dire('Réponse envoyée')}catch(e){dire(e.message)}}]);
+  actions.push(['✔ Signalement traité (question corrigée)',async()=>{try{ok(await sb.rpc('traiter_signalement',{signalement:x.id,commentaire:rep.value.trim()||'Vous aviez raison, la question a été corrigée. Merci.'}));await signales();dire('Signalement traité, le candidat est informé')}catch(e){dire(e.message)}}]);
+  actions.push(['Envoyer mon explication',async()=>{if(!rep.value.trim())return dire('Écrivez votre réponse au candidat');try{ok(await sb.rpc('traiter_signalement',{signalement:x.id,commentaire:rep.value}));await signales();dire('Réponse envoyée')}catch(e){dire(e.message)}}]);
   carte(boite,`🚩 ${x.profiles.prenom} ${x.profiles.nom} : « ${x.motif} »`,actions);
   const art=boite.lastChild,detail=el('div'),bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('option_id',x.questions.answer_options.map(o=>o.id))).map(o=>o.option_id));
-  detail.append(el('strong',(s?'':'(ancienne version) ')+x.questions.enonce));for(const o of x.questions.answer_options.sort((a,b)=>a.position-b.position))detail.append(el('div',(bonnes.has(o.id)?'✔ ':'○ ')+o.texte));
+  detail.append(el('strong',(s?'Sujet '+s.numero+(s.version_publiee===x.questions.version_id?'':' (version avant correction)')+' : ':'')+x.questions.enonce));for(const o of x.questions.answer_options.sort((a,b)=>a.position-b.position))detail.append(el('div',(bonnes.has(o.id)?'✔ ':'○ ')+o.texte));
   art.firstChild.after(detail);detail.after(rep)}}
 function limiterComptes(){document.querySelectorAll('#comptes article').forEach(a=>{a.querySelectorAll('button').forEach(b=>{const t=b.textContent;
   if((/mot de passe/i.test(t)&&!peutIci('comptes.motdepasse'))||(/^(Bloquer|Suspendre|Réactiver|Débloquer)/.test(t)&&!peutIci('comptes.bloquer'))||(/^Supprimer le compte/.test(t)&&!peutIci('comptes.supprimer')))b.remove()});
@@ -577,6 +578,7 @@ async function actualiser(){
 const relancerActualisation=()=>actualiser().catch(()=>{});
 setInterval(relancerActualisation,45000);document.addEventListener('visibilitychange',relancerActualisation);addEventListener('online',relancerActualisation);
 try{const o=sessionStorage.getItem('onglet');if(o){sessionStorage.removeItem('onglet');onglet(o)}}catch(x){}
+async function voirSignalements(){onglet('gestion');await signales();const s=$('signales');(s.previousElementSibling||s).scrollIntoView()}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
