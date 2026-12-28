@@ -99,29 +99,33 @@ async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
  if((await sb.rpc('prendre_session')).data===false)return expulser();
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
+ p.principal=p.role==='admin';const delegue=p.role==='accompagnant'&&p.delegue&&p.statut==='actif';if(delegue)p.role='admin';
  voir('espace');activerPush();$('erreurs').replaceChildren();classement(p).catch(x=>dire(x.message));accueil(p).catch(x=>dire(x.message));estAdmin=p.role==='admin'&&p.statut==='actif';$('videannonces').hidden=$('videacceptees').hidden=!estAdmin;$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
  const droits=new Set(p.role==='accompagnant'&&p.statut==='actif'?ok(await sb.from('user_permissions').select('permission').eq('user_id',p.id)).map(x=>x.permission):[]);
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
- $('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!(p.role==='admin'&&p.statut==='actif');$('recup').hidden=p.role!=='admin';
+ $('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!(p.role==='admin'&&p.statut==='actif');$('recup').hidden=!p.principal;
  if(p.statut==='actif'){const n=await listeSujets(p.role==='admin',peut);await resultats(p,peut);$('chiffres').textContent=n+' sujet(s) disponible(s). '+$('resume').textContent}
  const admin=p.role==='admin'&&p.statut==='actif';
  $('tableau').hidden=!admin;if(admin)await tableau();
- if(admin){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!admin;if(!admin)return;
+ if(admin&&p.principal){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!admin;if(!admin)return;
  await signales();await relancer();
  const d=ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente'));
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
  for(const r of d){const u=r.profiles,traiter=v=>async()=>{ok(await sb.rpc('traiter_demande',{demande:r.id,accepter:v}));dire(v?'Demande acceptée':'Demande refusée');await ouvrir()};
   carte($('demandes'),`${u.nom} ${u.prenom}, ${u.telephone}, ${u.ville}, ${u.concours}`,[['Accepter',traiter(true)],['Refuser',traiter(false)]])}
- const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut,photo').neq('role','admin').order('nom'));
+ const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut,photo,delegue').neq('role','admin').order('nom'));
  $('comptes').replaceChildren();
  const perms=ok(await sb.from('user_permissions').select('user_id,permission'));
  for(const u of c){const champ=document.createElement('input');champ.type='password';champ.placeholder='Nouveau mot de passe';const vl=el('label'),vc=el('input');vc.type='checkbox';vl.append(vc,'Voir le mot de passe');vc.onchange=()=>champ.type=vc.checked?'text':'password';
-  carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
+  carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}${u.delegue?', tous les droits':''}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
   $('comptes').lastChild.insertBefore(champ,$('comptes').lastChild.lastChild);champ.after(vl);
   if(u.statut==='actif'){const art=$('comptes').lastChild,d=el('details');d.append(el('summary','Accompagnant : autorisations'));
    const actuels=new Set(perms.filter(x=>x.user_id===u.id).map(x=>x.permission));
    const cases=Object.entries(GROUPES).map(([nom,l])=>{const lab=el('label'),c=el('input');c.type='checkbox';c.checked=l.every(x=>actuels.has(x));lab.append(c,nom);d.append(lab);return[c,l]});
+   if(p.principal){const t=el('button',u.delegue?'Retirer les droits d’administrateur':'Donner tous les droits d’administrateur');let sur=0;
+    t.onclick=async()=>{if(!sur){sur=1;t.textContent='Confirmer';dire(u.delegue?'Cette personne perdra les droits d’administrateur.':'Cette personne pourra tout gérer, sauf votre compte. Donnez ces droits à une personne de confiance.');return}
+     try{ok(await sb.rpc('deleguer',{compte:u.id,autoriser:!u.delegue}));await ouvrir();dire('Droits mis à jour')}catch(x){dire(x.message)}};d.append(t)}
    const b=el('button','Enregistrer les autorisations');b.onclick=async()=>{try{ok(await sb.rpc('definir_accompagnant',{compte:u.id,droits:cases.filter(([c])=>c.checked).flatMap(([,l])=>l)}));await ouvrir();dire('Autorisations enregistrées')}catch(x){dire(x.message)}};d.append(b);art.append(d)}
   {const art=$('comptes').lastChild,agir=(titre,message,f)=>{const b=el('button',titre);let sur=0;b.onclick=async()=>{if(message&&!sur){sur=1;b.textContent='Confirmer : '+titre;dire(message);return}
    b.disabled=true;try{await f();await ouvrir();dire('C’est fait')}catch(x){dire(x.message);b.disabled=false}};art.append(b)},
@@ -237,7 +241,7 @@ async function traiter(s){
  const reseau=()=>{if(!fini&&f.isConnected)sauver()};addEventListener('online',reseau);
  async function terminer(){if(fin.disabled)return;fin.disabled=true;
   try{await file;const r=ok(await sb.rpc('terminer',{essai:d.essai,reponses:lireReponses()}));
-   fini=true;clearInterval(minuterie);removeEventListener('online',reseau);try{localStorage.removeItem(cle)}catch(x){}
+   fini=true;f.onchange=null;clearInterval(minuterie);removeEventListener('online',reseau);try{localStorage.removeItem(cle)}catch(x){}
    for(const c of r.correction){const art=champs[c.question];art.querySelector('strong').style.cssText='display:block;color:#0b2d63;background:#fff1b8;font-size:1.35rem;font-weight:800;padding:10px;border-radius:10px';
     art.querySelectorAll('input:checked').forEach(i=>{if(!c.bonnes.includes(i.value))i.parentElement.style.cssText='display:block;color:#b3261e;background:#fde7e5;padding:8px;border-radius:10px'});
     for(const id of c.bonnes){champs[id].lab.style.cssText='display:block;color:#fff;background:#0b7a3b;font-weight:800;padding:10px;margin:6px 0;border-radius:10px';champs[id].lab.append(' ✔ bonne réponse')}
@@ -518,11 +522,12 @@ async function signales(){
  for(const x of l){const s=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,annee,publier_le,subject_categories(categories(nom,type))').eq('version_publiee',x.questions.version_id).maybeSingle());
   if(s)for(const[k,t]of[['concours','concours'],['matiere','matiere'],['niveau','categorie']])s[k]=s.subject_categories.map(y=>y.categories).find(c=>c?.type===t)?.nom||'';
   const actions=[];if(s)actions.push(['Modifier le sujet '+s.numero,()=>modifier(s)]);
-  actions.push(['Marquer comme traité',async()=>{ok(await sb.rpc('traiter_signalement',{signalement:x.id}));await signales()}]);
+  const rep=el('textarea');rep.rows=3;rep.maxLength=1000;rep.placeholder='Votre réponse au candidat : correction faite, ou pourquoi la réponse est juste';
+  actions.push(['Répondre et clôturer',async()=>{if(!rep.value.trim())return dire('Écrivez votre réponse au candidat');try{ok(await sb.rpc('traiter_signalement',{signalement:x.id,commentaire:rep.value}));await signales();dire('Réponse envoyée')}catch(e){dire(e.message)}}]);
   carte(boite,`🚩 ${x.profiles.prenom} ${x.profiles.nom} : « ${x.motif} »`,actions);
   const art=boite.lastChild,detail=el('div'),bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('option_id',x.questions.answer_options.map(o=>o.id))).map(o=>o.option_id));
   detail.append(el('strong',(s?'':'(ancienne version) ')+x.questions.enonce));for(const o of x.questions.answer_options.sort((a,b)=>a.position-b.position))detail.append(el('div',(bonnes.has(o.id)?'✔ ':'○ ')+o.texte));
-  art.firstChild.after(detail)}}
+  art.firstChild.after(detail);detail.after(rep)}}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
