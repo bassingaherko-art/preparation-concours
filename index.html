@@ -99,33 +99,33 @@ async function ouvrir(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return voir('connexion');
  if((await sb.rpc('prendre_session')).data===false)return expulser();
  const p=ok(await sb.from('profiles').select('*').eq('id',session.user.id).single());
- p.principal=p.role==='admin';const delegue=p.role==='accompagnant'&&p.delegue&&p.statut==='actif';if(delegue)p.role='admin';
+ p.principal=p.role==='admin';
  voir('espace');activerPush();$('erreurs').replaceChildren();classement(p).catch(x=>dire(x.message));accueil(p).catch(x=>dire(x.message));estAdmin=p.role==='admin'&&p.statut==='actif';$('videannonces').hidden=$('videacceptees').hidden=!estAdmin;$('maphoto').hidden=!p.photo;if(p.photo)photo($('maphoto'),p.photo);$('photo').closest('article').hidden=p.statut!=='actif';for(const k of ['nom','prenom','ville','concours'])$('profil').elements[k].value=p[k]||'';$('profil').hidden=p.statut!=='actif';await notifications();$('bonjour').textContent='Bienvenue '+(p.prenom||'');
  $('etat').textContent=p.statut==='actif'?'Compte actif ('+p.role+')':p.statut==='en_attente'?'Votre demande attend la validation de l’administrateur.':'Compte non accessible : '+p.statut;
  const droits=new Set(p.role==='accompagnant'&&p.statut==='actif'?ok(await sb.from('user_permissions').select('permission').eq('user_id',p.id)).map(x=>x.permission):[]);
  const peut=x=>p.statut==='actif'&&(p.role==='admin'||droits.has(x));
- $('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!(p.role==='admin'&&p.statut==='actif');$('recup').hidden=!p.principal;
+ peutIci=peut;const gest=DROITS_GESTION.some(peut);$('zone').hidden=p.statut!=='actif';$('creer').hidden=!peut('sujets.creer');$('ongestion').hidden=!gest;$('recup').hidden=!p.principal;
  if(p.statut==='actif'){const n=await listeSujets(p.role==='admin',peut);await resultats(p,peut);$('chiffres').textContent=n+' sujet(s) disponible(s). '+$('resume').textContent}
  const admin=p.role==='admin'&&p.statut==='actif';
- $('tableau').hidden=!admin;if(admin)await tableau();
- if(admin&&p.principal){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!admin;if(!admin)return;
- await signales();await relancer();
- const d=ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente'));
+ $('tableau').hidden=!peut('statistiques.lire');if(peut('statistiques.lire'))await tableau();
+ if(admin&&p.principal){try{localStorage.setItem('appareil-admin','1')}catch(x){}montrerOubli()}$('admin').hidden=!gest;if(!gest)return;
+ const voirSi=(x,ok2)=>{x.hidden=!ok2;const t=x.previousElementSibling;if(t&&t.tagName==='H3')t.hidden=!ok2};
+ voirSi($('sauvegarde'),admin);voirSi($('structure'),admin);voirSi($('annonce'),peut('notifications.gerer'));voirSi($('signales'),peut('signalements.traiter'));voirSi($('relancer'),peut('apprenants.lire'));voirSi($('demandes'),peut('inscriptions.traiter'));
+ $('nouveaucompte').closest('details').hidden=!peut('inscriptions.traiter');voirSi($('comptes'),peut('apprenants.lire'));$('chercher').hidden=!peut('apprenants.lire');
+ if(peut('signalements.traiter'))await signales();if(peut('apprenants.lire'))await relancer();
+ const d=peut('inscriptions.traiter')?ok(await sb.from('registration_requests').select('id,profiles(nom,prenom,telephone,ville,concours)').eq('statut','en_attente')):[];
  $('demandes').replaceChildren();if(!d.length)$('demandes').textContent='Aucune demande.';
  for(const r of d){const u=r.profiles,traiter=v=>async()=>{ok(await sb.rpc('traiter_demande',{demande:r.id,accepter:v}));dire(v?'Demande acceptée':'Demande refusée');await ouvrir()};
   carte($('demandes'),`${u.nom} ${u.prenom}, ${u.telephone}, ${u.ville}, ${u.concours}`,[['Accepter',traiter(true)],['Refuser',traiter(false)]])}
- const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut,photo,delegue').neq('role','admin').order('nom'));
+ const c=ok(await sb.from('profiles').select('id,nom,prenom,telephone,role,statut,photo,delegue').neq('role','admin').in('role',admin?['apprenant','accompagnant']:['apprenant']).order('nom'));
  $('comptes').replaceChildren();
  const perms=ok(await sb.from('user_permissions').select('user_id,permission'));
  for(const u of c){const champ=document.createElement('input');champ.type='password';champ.placeholder='Nouveau mot de passe';const vl=el('label'),vc=el('input');vc.type='checkbox';vl.append(vc,'Voir le mot de passe');vc.onchange=()=>champ.type=vc.checked?'text':'password';
-  carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}${u.delegue?', tous les droits':''}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
+  carte($('comptes'),`${u.nom} ${u.prenom}, ${u.telephone} (${u.role}, ${u.statut})`,[['Changer le mot de passe',async()=>{await fonction('admin-comptes',{action:'mot_de_passe',user_id:u.id,mot_de_passe:champ.value});champ.value='';dire('Mot de passe modifié')}]]);
   $('comptes').lastChild.insertBefore(champ,$('comptes').lastChild.lastChild);champ.after(vl);
   if(u.statut==='actif'){const art=$('comptes').lastChild,d=el('details');d.append(el('summary','Accompagnant : autorisations'));
    const actuels=new Set(perms.filter(x=>x.user_id===u.id).map(x=>x.permission));
    const cases=Object.entries(GROUPES).map(([nom,l])=>{const lab=el('label'),c=el('input');c.type='checkbox';c.checked=l.every(x=>actuels.has(x));lab.append(c,nom);d.append(lab);return[c,l]});
-   if(p.principal){const t=el('button',u.delegue?'Retirer les droits d’administrateur':'Donner tous les droits d’administrateur');let sur=0;
-    t.onclick=async()=>{if(!sur){sur=1;t.textContent='Confirmer';dire(u.delegue?'Cette personne perdra les droits d’administrateur.':'Cette personne pourra tout gérer, sauf votre compte. Donnez ces droits à une personne de confiance.');return}
-     try{ok(await sb.rpc('deleguer',{compte:u.id,autoriser:!u.delegue}));await ouvrir();dire('Droits mis à jour')}catch(x){dire(x.message)}};d.append(t)}
    const b=el('button','Enregistrer les autorisations');b.onclick=async()=>{try{ok(await sb.rpc('definir_accompagnant',{compte:u.id,droits:cases.filter(([c])=>c.checked).flatMap(([,l])=>l)}));await ouvrir();dire('Autorisations enregistrées')}catch(x){dire(x.message)}};d.append(b);art.append(d)}
   {const art=$('comptes').lastChild,agir=(titre,message,f)=>{const b=el('button',titre);let sur=0;b.onclick=async()=>{if(message&&!sur){sur=1;b.textContent='Confirmer : '+titre;dire(message);return}
    b.disabled=true;try{await f();await ouvrir();dire('C’est fait')}catch(x){dire(x.message);b.disabled=false}};art.append(b)},
@@ -169,7 +169,7 @@ async function modifier(s){
  $('creer').hidden=false;majEtat();$('creer').open=true;onglet('sujets');$('creer').scrollIntoView()}
 async function listeSujets(admin,peut){
  document.body.classList.remove('traitement');
- const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,publier_le,annee,publie_le,subject_categories(categories(nom,type))').in('statut',admin?['publie','depublie','brouillon']:peut('sujets.creer')?['publie','brouillon']:['publie']).order($('f-tri').value==='date'?'publie_le':'numero',{ascending:false,nullsFirst:false}));
+ const l=ok(await sb.from('subjects').select('id,numero,titre,version_publiee,statut,publier_le,annee,publie_le,subject_categories(categories(nom,type))').in('statut',admin||peut('sujets.depublier')||peut('sujets.supprimer')?['publie','depublie','brouillon']:peut('sujets.creer')?['publie','brouillon']:['publie']).order($('f-tri').value==='date'?'publie_le':'numero',{ascending:false,nullsFirst:false}));
  for(const s of l)for(const[k,t]of[['concours','concours'],['matiere','matiere'],['niveau','categorie']])s[k]=s.subject_categories.map(x=>x.categories).find(c=>c?.type===t)?.nom||'';
  const toutes=admin||peut('sujets.creer')?ok(await sb.from('categories').select('nom,type')):[];
  for(const t of['concours','matiere']){const c=document.querySelector(`[data-choix="${t}"]`),base=t==='matiere'?['Culture générale','Français','Mathématiques','Psychotechnique']:[];
@@ -183,8 +183,8 @@ async function listeSujets(admin,peut){
   if(peut('sujets.creer'))actions.push(['Dupliquer',async()=>{await modifier(s);const f=$('sujet');delete f.dataset.id;f.elements.titre.value+=' (copie)';f.elements.numero.value='';
    $('creer').querySelector('summary').textContent='Copie à publier';f.querySelector('button').textContent='Enregistrer'}]);
   if(!publie&&peut('sujets.publier'))actions.push([s.statut==='depublie'?'Republier':'Publier maintenant',async()=>{ok(await sb.rpc('etat_sujet',{sujet:s.id,etat:'publie'}));await ouvrir();dire('Sujet publié')}]);
-  if(admin&&publie)actions.push(['Dépublier',async()=>{ok(await sb.from('subjects').update({statut:'depublie'}).eq('id',s.id));await ouvrir()}]);
-  if(admin){let sur=0;actions.push(['Supprimer',async()=>{if(!sur){sur=1;dire('Supprimer le sujet '+s.numero+' effacera aussi les notes obtenues sur ce sujet. Appuyez encore sur Supprimer pour confirmer.');setTimeout(()=>sur=0,8000);return}
+  if(peut('sujets.depublier')&&publie)actions.push(['Dépublier',async()=>{ok(await sb.rpc('depublier',{sujet:s.id}));await ouvrir()}]);
+  if(peut('sujets.supprimer')){let sur=0;actions.push(['Supprimer',async()=>{if(!sur){sur=1;dire('Supprimer le sujet '+s.numero+' effacera aussi les notes obtenues sur ce sujet. Appuyez encore sur Supprimer pour confirmer.');setTimeout(()=>sur=0,8000);return}
    ok(await sb.rpc('supprimer_sujet',{sujet:s.id}));await ouvrir();dire('Sujet supprimé')}])}
   carte($('sujets'),'',actions);{const art=$('sujets').lastChild,tete=el('div'),num=el('span','N° '+s.numero),txt=el('div'),puces=el('div');
    art.className='sujet';tete.className='tete';num.className='numero';puces.className='puces';txt.append(el('strong',s.titre||'Sujet '+s.numero),puces);
@@ -274,11 +274,17 @@ async function resultats(p,peut){
  if(l.length){boite.append(el('strong','Progression (10 derniers essais)'));for(const a of l.slice(0,10).reverse())barreStat(`${new Date(a.soumise_le).toLocaleDateString('fr-FR')} : ${a.note}/${a.subject_versions?.bareme||20}`,100*a.note/(a.subject_versions?.bareme||20))}
  $('resume').textContent=notes.length?`${notes.length} essai(s), moyenne ${(notes.reduce((a,b)=>a+b,0)/notes.length).toFixed(2)}/20, meilleure ${Math.max(...notes)}/20, dernière ${notes[0]}/20`:'Aucun résultat.';
  $('resultats').replaceChildren();$('export').hidden=$('pdf').hidden=!l.length||!!window.Capacitor?.isNativePlatform?.();
- for(const a of l){const s=a.subject_versions?.subjects;carte($('resultats'),`${admin?a.profiles.prenom+' '+a.profiles.nom+', ':''}${s?'Sujet '+s.numero+' : '+s.titre:'Ancien sujet'}, ${a.note}/${a.subject_versions?.bareme||20}, ${new Date(a.soumise_le).toLocaleString('fr-FR')}`,p.role==='admin'?(sur=>[['Supprimer ce résultat',async()=>{if(!sur){sur=1;dire('Ce résultat sera effacé définitivement. Appuyez encore pour confirmer.');setTimeout(()=>sur=0,8000);return}
+ for(const a of l){const s=a.subject_versions?.subjects;carte($('resultats'),`${admin?a.profiles.prenom+' '+a.profiles.nom+', ':''}${s?'Sujet '+s.numero+' : '+s.titre:'Ancien sujet'}, ${a.note}/${a.subject_versions?.bareme||20}, ${new Date(a.soumise_le).toLocaleString('fr-FR')}`,peut('resultats.supprimer')?(sur=>[['Supprimer ce résultat',async()=>{if(!sur){sur=1;dire('Ce résultat sera effacé définitivement. Appuyez encore pour confirmer.');setTimeout(()=>sur=0,8000);return}
    ok(await sb.from('attempts').delete().eq('id',a.id));await resultats(p,peut);dire('Résultat supprimé')}]])(0):[])}
 }
 const GROUPES={'Créer des sujets':['audios.ajouter','videos.ajouter','sujets.lire','sujets.creer','sujets.publier','questions.ajouter','reponses.modifier','explications.ajouter','images.ajouter'],
- 'Modifier les sujets':['audios.ajouter','videos.ajouter','sujets.lire','sujets.modifier','sujets.publier','reponses.modifier','explications.ajouter','images.ajouter'],'Voir les résultats':['resultats.lire','apprenants.lire']};
+ 'Modifier les sujets':['audios.ajouter','videos.ajouter','sujets.lire','sujets.modifier','sujets.publier','reponses.modifier','explications.ajouter','images.ajouter'],'Voir les résultats':['resultats.lire','apprenants.lire'],
+ 'Supprimer des résultats':['resultats.supprimer','resultats.lire','apprenants.lire'],'Dépublier des sujets':['sujets.depublier','sujets.lire'],'Supprimer des sujets':['sujets.supprimer','sujets.lire'],
+ 'Traiter les inscriptions et créer des comptes':['inscriptions.traiter','apprenants.lire'],'Bloquer et débloquer des apprenants':['comptes.bloquer','apprenants.lire'],
+ 'Changer le mot de passe des apprenants':['comptes.motdepasse','apprenants.lire'],'Supprimer des comptes apprenants':['comptes.supprimer','apprenants.lire'],
+ 'Répondre aux questions signalées':['signalements.traiter','sujets.lire','reponses.modifier'],'Envoyer des annonces':['notifications.gerer'],'Voir le tableau de bord':['statistiques.lire']};
+const DROITS_GESTION=['apprenants.lire','inscriptions.traiter','signalements.traiter','notifications.gerer'];
+let peutIci=()=>false;
 async function image(boite,chemin){const g=/\.(mp4|webm)$/i.test(chemin)?'video':/\.(mp3|m4a|wav|aac|ogg|opus)$/i.test(chemin)?'audio':'img',i=el(g);if(g==='img')i.alt='Illustration';else{i.controls=true;i.preload='metadata';i.style.cssText='width:100%;display:block'}boite.append(i);const{data}=await sb.storage.from('medias').createSignedUrl(chemin,7200);if(data)i.src=data.signedUrl}
 document.querySelectorAll('[data-img]').forEach(champ=>champ.onchange=async()=>{const fichier=champ.files[0];if(!fichier)return;dire('Envoi du fichier…');
  try{let blob=fichier,ext=fichier.name.split('.').pop().toLowerCase(),type=fichier.type;
@@ -528,6 +534,11 @@ async function signales(){
   const art=boite.lastChild,detail=el('div'),bonnes=new Set(ok(await sb.from('correct_answers').select('option_id').in('option_id',x.questions.answer_options.map(o=>o.id))).map(o=>o.option_id));
   detail.append(el('strong',(s?'':'(ancienne version) ')+x.questions.enonce));for(const o of x.questions.answer_options.sort((a,b)=>a.position-b.position))detail.append(el('div',(bonnes.has(o.id)?'✔ ':'○ ')+o.texte));
   art.firstChild.after(detail);detail.after(rep)}}
+function limiterComptes(){document.querySelectorAll('#comptes article').forEach(a=>{a.querySelectorAll('button').forEach(b=>{const t=b.textContent;
+  if((/mot de passe/i.test(t)&&!peutIci('comptes.motdepasse'))||(/^(Bloquer|Suspendre|Réactiver|Débloquer)/.test(t)&&!peutIci('comptes.bloquer'))||(/^Supprimer le compte/.test(t)&&!peutIci('comptes.supprimer')))b.remove()});
+  if(!peutIci('comptes.motdepasse'))a.querySelectorAll('input[type=password],label').forEach(x=>{if(!x.closest('details'))x.remove()});
+  if(!peutIci('admin'))a.querySelectorAll('details').forEach(x=>x.remove())})}
+new MutationObserver(limiterComptes).observe($('comptes'),{childList:true,subtree:true});
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
