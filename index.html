@@ -539,6 +539,26 @@ function limiterComptes(){document.querySelectorAll('#comptes article').forEach(
   if(!peutIci('comptes.motdepasse'))a.querySelectorAll('input[type=password],label').forEach(x=>{if(!x.closest('details'))x.remove()});
   if(!peutIci('admin'))a.querySelectorAll('details').forEach(x=>x.remove())})}
 new MutationObserver(limiterComptes).observe($('comptes'),{childList:true,subtree:true});
+let empreinte=null,pageInitiale=null,controle=0;
+const occupe=()=>document.hidden||document.body.classList.contains('traitement')||$('creer').open||$('quiz').childElementCount||$('erreurs').childElementCount||
+ [...document.querySelectorAll('textarea,input:not([type=checkbox]):not([type=radio]):not([type=file])')].some(i=>i.offsetParent&&i.id!=='recherche'&&i.id!=='chercher'&&(i===document.activeElement||(i.tagName==='TEXTAREA'&&i.value)));
+const lirePage=async()=>{const r=await fetch(location.pathname+'?controle='+Date.now(),{cache:'no-store'});return r.ok?r.text():null};
+lirePage().then(t=>pageInitiale=t).catch(()=>{});
+async function actualiser(){
+ if(occupe())return;
+ if(Date.now()-controle>120000){controle=Date.now();const t=await lirePage();if(t&&pageInitiale&&t!==pageInitiale&&!occupe()){try{sessionStorage.setItem('onglet',document.querySelector('[data-onglet].actif')?.dataset.onglet||'accueil')}catch(x){}return location.replace(location.pathname+'?v='+Date.now())}}
+ if($('espace').hidden)return;
+ const{data:{session}}=await sb.auth.getSession();if(!session)return;
+ const r=await Promise.all([sb.from('profiles').select('statut,role').eq('id',session.user.id).single(),
+  sb.from('notifications').select('id').order('cree_le',{ascending:false}).limit(1),
+  sb.from('subjects').select('publie_le',{count:'exact'}).order('publie_le',{ascending:false,nullsFirst:false}).limit(1)]);
+ if(r.some(x=>x.error))return;
+ const e=JSON.stringify(r.map(x=>[x.data,x.count]));
+ if(empreinte&&e!==empreinte&&!occupe()){const y=scrollY;await ouvrir();scrollTo(0,y)}
+ empreinte=e}
+const relancerActualisation=()=>actualiser().catch(()=>{});
+setInterval(relancerActualisation,45000);document.addEventListener('visibilitychange',relancerActualisation);addEventListener('online',relancerActualisation);
+try{const o=sessionStorage.getItem('onglet');if(o){sessionStorage.removeItem('onglet');onglet(o)}}catch(x){}
 let recuperation=false;
 sb.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recuperation=true;voir('nouveau')}});
 sb.auth.getSession().then(()=>setTimeout(()=>{if(!recuperation)ouvrir().catch(x=>dire(x.message))},100));
