@@ -290,7 +290,8 @@ async function traiter(s){
    f.querySelectorAll('input').forEach(c=>c.disabled=true);quitter.remove();fin.remove();barre.remove();grille.remove();nav.remove();q.forEach(x=>champs[x.id].hidden=false);try{localStorage.removeItem(cle+'-revoir')}catch(x){}
    const{data:med}=await sb.from('media').select('question_id,chemin').eq('contexte','correction').in('question_id',q.map(x=>x.id));for(const m of med||[])image(champs[m.question_id],m.chemin);
    const note=el('h3',`Note : ${r.note}/${r.sur} (${r.bonnes} justes, ${r.mauvaises} fausses, ${r.sans_reponse} sans réponse)`);
-   const retour=el('button','Retour aux sujets');retour.type='button';retour.onclick=()=>ouvrir();f.prepend(note);f.append(retour);note.scrollIntoView()
+   const retour=el('button','Retour aux sujets');retour.type='button';retour.onclick=()=>ouvrir();const reprendre=el('button','🔁 Reprendre ce sujet');reprendre.type='button';reprendre.onclick=()=>{reprendre.disabled=true;dire('');traiter(s).then(()=>$('quiz').scrollIntoView()).catch(x=>{reprendre.disabled=false;dire(x.message)})};
+   f.prepend(note);f.append(reprendre,retour);note.scrollIntoView()
   }catch(x){fin.disabled=false;dire(x.message)}}
  f.onsubmit=e=>{e.preventDefault();if(!fin.dataset.sur){fin.dataset.sur=1;const n=q.filter(repondu).length;fin.textContent=`${n} répondue(s), ${q.length-n} sans réponse, ${revoir.size} à revoir. Appuyez encore pour terminer`;return}terminer()};
  if(d.reste===null)temps.textContent='Sans limite de temps.';
