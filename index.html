@@ -185,7 +185,12 @@ $('sortir').onclick=async()=>{if(jetonPush){await sb.rpc('retirer_jeton',{jeton:
 const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
 function lire(texte){return texte.replace(/\r/g,'').split(/\n\s*\n/).map(b=>b.split('\n').map(l=>l.trim()).filter(Boolean)).filter(b=>b.length).map(([enonce,...l])=>({enonce,
  images:l.filter(x=>x[0]==='@').map(x=>x.slice(1)),images_correction:l.filter(x=>x.startsWith('=@')).map(x=>x.slice(2)),options:l.filter(x=>x[0]!=='='&&x[0]!=='@').map(x=>({texte:x.replace(/^\*\s*/,''),ok:x[0]==='*'})),explication:l.filter(x=>x[0]==='='&&x[1]!=='@').map(x=>x.slice(1).trim()).join(' ')}))}
-envoi('sujet',async(v,f)=>{const d={num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)},id=f.dataset.id;
+function doublons(x){const vus=new Map(),paires=[];
+ x.options.forEach((o,i)=>{const t=o.texte.replace(/^\s*[a-fA-F]\s*\)\s*/,'').replace(/\s+/g,' ').replace(/[\s.;,]+$/,'').trim().toLowerCase(),l='ABCDEFGHIJ'[i];if(vus.has(t))paires.push(vus.get(t)+' et '+l);else vus.set(t,l)});
+ return paires}
+envoi('sujet',async(v,f)=>{
+ const pareils=lire(v.texte).flatMap((x,i)=>doublons(x).map(p=>`question ${i+1} (${p})`));
+ if(pareils.length&&f.dataset.confirme!==v.texte){f.dataset.confirme=v.texte;throw new Error('⚠️ Réponses identiques : '+pareils.join(', ')+'. Corrigez-les, ou appuyez encore pour enregistrer quand même.')}const d={num:+v.numero,titre_sujet:v.titre,liste:lire(v.texte)},id=f.dataset.id;
  if(v.etat==='planifie'&&!(new Date(v.quand)>new Date()))throw new Error('Choisissez une date et une heure à venir');
  const cree=ok(await sb.rpc(id?'modifier_sujet':'creer_sujet',id?{sujet:id,...d}:{...d,publier:false}));f.dataset.id=id||cree;
  ok(await sb.rpc('fixer_duree',{sujet:id||cree,minutes:+v.duree||0}));
@@ -516,7 +521,8 @@ $('voirapercu').onclick=()=>{const c=$('sujet').elements,q=lire(c.texte.value),b
   x.images.forEach(m=>image(a,m));
   for(const o of x.options){const d=el('div',(o.ok?'✔ ':'○ ')+o.texte);d.style.cssText='padding:8px;margin:4px 0;border-radius:8px;'+(o.ok?'background:#0b7a3b;color:#fff;font-weight:800':'background:#eef2f9');a.append(d)}
   if(x.explication)a.append(el('p','Explication : '+x.explication));x.images_correction.forEach(m=>image(a,m));
-  if(!valide){fautes.push(i+1);a.style.border='3px solid #b3261e';const p2=el('p',bonne?'Il faut au moins 2 réponses.':'Aucune bonne réponse (*).');p2.style.color='#b3261e';a.append(p2)}
+  const pareil=doublons(x);if(pareil.length){fautes.push(i+1);a.style.border='3px solid #b3261e';const p3=el('p','Réponses identiques : '+pareil.join(', ')+'.');p3.style.color='#b3261e';a.append(p3)}
+  if(!valide){if(!pareil.length)fautes.push(i+1);a.style.border='3px solid #b3261e';const p2=el('p',bonne?'Il faut au moins 2 réponses.':'Aucune bonne réponse (*).');p2.style.color='#b3261e';a.append(p2)}
   boite.append(a)});
  alerte.textContent=fautes.length?'⚠️ À corriger : question(s) '+fautes.join(', '):'✔ Toutes les questions sont complètes.';
  alerte.style.cssText='font-weight:800;color:'+(fautes.length?'#b3261e':'#0b7a3b');
